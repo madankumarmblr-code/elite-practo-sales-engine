@@ -127,6 +127,7 @@ function Sidebar({ user, activePage, setActivePage, onLogout, onShowLogin }) {
 
 export default function App() {
   const [user, setUser] = useState(null);
+  const [authChecked, setAuthChecked] = useState(false);
   const [activePage, setActivePageState] = useState(() => {
     try {
       const params = new URLSearchParams(window.location.search);
@@ -151,12 +152,12 @@ export default function App() {
   }, []);
 
   const [showLoginScreen, setShowLoginScreen] = useState(() => {
-    return window.location.search.includes('login=true');
+    return window.location.search.includes('login=true') || window.location.pathname === '/login';
   });
 
   // Check stored token on load
   useEffect(() => {
-    if (window.location.search.includes('login=true')) {
+    if (window.location.search.includes('login=true') || window.location.pathname === '/login') {
       setAuthChecked(true);
       setShowLoginScreen(true);
       return;
@@ -183,6 +184,9 @@ export default function App() {
   const handleLogin = useCallback((u) => {
     setUser(u);
     setShowLoginScreen(false);
+    if (window.location.pathname === '/login') {
+      window.history.replaceState({}, '', '/');
+    }
     if (window.location.search.includes('login=true')) {
       window.history.replaceState({}, '', window.location.pathname);
     }

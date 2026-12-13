@@ -10,6 +10,9 @@ import LeadsPage from './pages/LeadsPage.jsx';
 import AutopilotPage from './pages/AutopilotPage.jsx';
 import ProposalSuitePage from './pages/ProposalSuitePage.jsx';
 import ReachInventoryPage from './pages/ReachInventoryPage.jsx';
+import OrderWiseStatusPage from './pages/OrderWiseStatusPage.jsx';
+import RoiOverallPage from './pages/RoiOverallPage.jsx';
+import SlotHistoryCheckPage from './pages/SlotHistoryCheckPage.jsx';
 import VoiceCallsPage from './pages/VoiceCallsPage.jsx';
 import WhatsAppPage from './pages/WhatsAppPage.jsx';
 import EmailAIPage from './pages/EmailAIPage.jsx';
@@ -33,6 +36,9 @@ const NAV = [
   { id: null, label: 'COMMERCIAL & INVENTORY', section: true },
   { id: 'proposals', iconName: 'file-text', label: 'Proposal Suite' },
   { id: 'inventory', iconName: 'layers', label: 'Reach Inventory Check' },
+  { id: 'order-status', iconName: 'file-text', label: 'Order Wise Status' },
+  { id: 'roi-overall', iconName: 'bar-chart', label: 'Dashboard ROI Overall' },
+  { id: 'slot-history', iconName: 'history', label: 'Slot_History_Check' },
   { id: null, label: 'SYSTEM & SETTINGS', section: true },
   { id: 'status', iconName: 'activity', label: 'Server Status' },
   { id: 'users', iconName: 'users', label: 'Users & Permissions' },
@@ -224,6 +230,9 @@ export default function App() {
     autopilot: <AutopilotPage />,
     proposals: <ProposalSuitePage />,
     inventory: <ReachInventoryPage />,
+    'order-status': <OrderWiseStatusPage />,
+    'roi-overall': <RoiOverallPage />,
+    'slot-history': <SlotHistoryCheckPage />,
     voice: <VoiceCallsPage />,
     whatsapp: <WhatsAppPage />,
     email: <EmailAIPage />,

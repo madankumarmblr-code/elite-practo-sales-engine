@@ -186,6 +186,14 @@ export const api = {
   exportVoiceCallsUrl: (params) => `/api/voice-agent/calls/export${qs({ ...params, token: getToken() })}`,
   exportSnapshotUrl: () => `/api/storage/export-snapshot${qs({ token: getToken() })}`,
 
+  // ── Reach Toolkit - ISS Dashboards ─────────────────────────────────────────
+  toolkitStatus: () => get('/toolkit/status'),
+  toolkitSync: (scope = 'all') => post('/toolkit/sync', { scope }),
+  toolkitOrderStatus: (params) => get('/toolkit/order-status', params),
+  toolkitRoiPractices: (params) => get('/toolkit/roi-practices', params),
+  toolkitRoiOverall: (params) => get('/toolkit/roi-overall', params),
+  toolkitSlotHistory: (params) => get('/toolkit/slot-history', params),
+
   // ── System ─────────────────────────────────────────────────────────────────
   getSystemEvents: (params) => get('/system/events', params),
   getSystemHealth: () => get('/system/health'),

@@ -8,6 +8,7 @@ import { registerWhatsAppRoutes } from './routes/whatsapp.js';
 import { registerIntegrationsRoutes } from './routes/integrations.js';
 import { registerScraperRoutes } from './routes/scraper.js';
 import { registerProposalRoutes } from './routes/proposal.js';
+import { registerToolkitRoutes } from './routes/toolkit.js';
 import { registerAutopilotRoutes } from './routes/autopilot.js';
 import { registerUsersRoutes } from './routes/users.js';
 import { registerStatusRoutes } from './routes/status.js';
@@ -41,6 +42,7 @@ export function createApp() {
   registerIntegrationsRoutes(app);
   registerScraperRoutes(app);
   registerProposalRoutes(app);
+  registerToolkitRoutes(app);
   registerAutopilotRoutes(app);
   registerUsersRoutes(app);
   registerStatusRoutes(app);

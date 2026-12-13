@@ -567,6 +567,24 @@ db.exec(`
   );
 
   CREATE INDEX IF NOT EXISTS idx_proposals_created ON commercial_proposals(created_at);
+
+  CREATE TABLE IF NOT EXISTS custom_proposals (
+    id TEXT PRIMARY KEY,
+    title TEXT NOT NULL,
+    template_key TEXT DEFAULT 'spotlight_reservation',
+    clinic_name TEXT NOT NULL,
+    doctor_name TEXT DEFAULT '',
+    city TEXT DEFAULT 'Bangalore',
+    speciality TEXT DEFAULT 'Dentistry',
+    status TEXT DEFAULT 'draft',
+    offer_total REAL DEFAULT 0,
+    payload TEXT DEFAULT '{}',
+    created_by TEXT DEFAULT '',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_custom_proposals_updated ON custom_proposals(updated_at);
 `);
 
 // username index (safe for existing DBs)

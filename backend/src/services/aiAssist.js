@@ -152,6 +152,7 @@ export async function nemotronChat({ messages, model, maxTokens = 1024, temperat
       max_tokens: maxTokens,
       temperature,
     }),
+    signal: AbortSignal.timeout(48000),
   });
 
   const data = await res.json().catch(() => ({}));

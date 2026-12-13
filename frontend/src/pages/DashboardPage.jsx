@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../api/client.js';
 import { EnterpriseIcon } from '../components/EnterpriseIcon.jsx';
+import AiPageBanner from '../components/AiPageBanner.jsx';
 
-export default function DashboardPage() {
+export default function DashboardPage({ onOpenAssistant }) {
   const [stats, setStats] = useState(null);
   const [health, setHealth] = useState(null);
   const [reachSlots, setReachSlots] = useState([]);
@@ -131,6 +132,13 @@ export default function DashboardPage() {
           </span>
         </div>
       </div>
+
+      <AiPageBanner
+        activePage="dashboard"
+        pageLabel="Executive Dashboard"
+        contextData={{ leads, outreach, pipeline }}
+        onOpenAssistant={onOpenAssistant}
+      />
 
       {/* Hero KPI Strip */}
       <div className="grid-4 mb-6">

@@ -103,10 +103,14 @@ export const api = {
   exportStorageSnapshot: () => get('/storage/export-snapshot'),
   importStorageSnapshot: (snapshot) => post('/storage/import-snapshot', snapshot),
 
-  // ── AI ─────────────────────────────────────────────────────────────────────
+  // ── AI (NVIDIA Nemotron 3 Ultra + Search & Browser) ──────────────────────
   generatePitch: (lead, channel, product) => post('/ai/pitch', { lead, channel, product }),
   smartChannel: (lead) => post('/ai/smart-channel', { lead }),
   testAiConnection: () => post('/ai/test-connection'),
+  aiAssistant: (data) => post('/ai/assistant', data),
+  aiPageInsight: (data) => post('/ai/page-insight', data),
+  aiWebSearch: (data) => post('/ai/web-search', data),
+  aiBrowse: (data) => post('/ai/browse', data),
   testIntegration: (provider) => post(`/integrations/${provider}/test`),
 
   // ── Settings ───────────────────────────────────────────────────────────────
@@ -150,6 +154,11 @@ export const api = {
   listCommercialProposals: () => get('/proposals'),
   getProposalById: (id) => get(`/proposals/${id}`),
   generateWhatsAppSummary: (data) => post('/proposals/whatsapp-summary', data),
+  listCustomProposals: () => get('/custom-proposals'),
+  createCustomProposal: (data) => post('/custom-proposals', data),
+  updateCustomProposal: (id, data) => put(`/custom-proposals/${id}`, data),
+  deleteCustomProposal: (id) => del(`/custom-proposals/${id}`),
+  aiDraftCustomProposal: (data) => post('/custom-proposals/ai-draft', data),
 
   // ── Autopilot AI Pipeline ─────────────────────────────────────────────────
   getAutopilotQueue: (params) => get('/autopilot/queue', params),

@@ -58,11 +58,11 @@ export class SarvamVoiceService {
     const envApiKey = process.env.SARVAM_VOICE_API_KEY || process.env.SARVAM_API_KEY || '';
     const envOrgId = process.env.SARVAM_VOICE_ORG_ID || process.env.SARVAM_ORG_ID || '01a050ff-9cdc-7d60-8c27-eaf6731df818';
     const envWorkspaceId = process.env.SARVAM_VOICE_WORKSPACE_ID || process.env.SARVAM_WORKSPACE_ID || '01a050ff-9ce4-74ef-980d-b167c2e3489c';
-    const envAppId = process.env.SARVAM_VOICE_APP_ID || process.env.SARVAM_APP_ID || 'Conversatio-852345bd-c05f';
-    const envAppVersion = Number(process.env.SARVAM_VOICE_APP_VERSION || 1);
-    const envConnectionId = process.env.SARVAM_VOICE_CONNECTION_ID || 'Telephon-780ccebc-c8ff';
-    const envAgentPhone = process.env.SARVAM_VOICE_AGENT_PHONE || '+918035317498';
-    const envWebhookUrl = process.env.SARVAM_VOICE_WEBHOOK_URL || '';
+    const envAppId = process.env.SARVAM_VOICE_APP_ID || process.env.SARVAM_AGENT_APP_ID || process.env.SARVAM_APP_ID || 'Conversatio-852345bd-c05f';
+    const envAppVersion = Number(process.env.SARVAM_VOICE_APP_VERSION || process.env.SARVAM_AGENT_APP_VERSION || 1);
+    const envConnectionId = process.env.SARVAM_VOICE_CONNECTION_ID || process.env.SARVAM_CONNECTION_ID || '9371c846-11-436db30b-3927';
+    const envAgentPhone = process.env.SARVAM_VOICE_AGENT_PHONE || process.env.SARVAM_AGENT_PHONE_NUMBER || '+918071579481';
+    const envWebhookUrl = process.env.SARVAM_VOICE_WEBHOOK_URL || process.env.SARVAM_WEBHOOK_URL || '';
 
     let dbSecrets = {};
     let dbConfig = {};
@@ -134,8 +134,12 @@ export class SarvamVoiceService {
       const testAppId = config.appId || 'test-agent';
       const url = `${SARVAM_API_BASE}/analytics/v1/${config.orgId}/${config.workspaceId}/${testAppId}/interactions?start_datetime=${encodeURIComponent(startDatetime)}&end_datetime=${encodeURIComponent(endDatetime)}&limit=1`;
 
-      const res = await fetch(url, { method: 'GET', headers: this.getHeaders() });
+      const res = await fetch(url, { method: 'GET', headers: this.getHeaders(), signal: AbortSignal.timeout(8000) });
       if (res.status === 401 || res.status === 403) return { success: false, status: res.status, message: 'Invalid X-API-Key or unauthorized access to workspace' };
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}));
+        return { success: false, status: res.status, message: d.detail || d.message || `Sarvam API returned HTTP ${res.status}` };
+      }
       return { success: true, status: res.status, message: 'Sarvam Voice Agents (Indus Samvaad) operational', orgId: config.orgId, workspaceId: config.workspaceId, appId: config.appId };
     } catch (err) {
       return { success: false, message: `Network error: ${err.message}` };
@@ -272,7 +276,7 @@ export class SarvamVoiceService {
       meta: { url, payload }
     });
 
-    const res = await fetch(url, { method: 'POST', headers: this.getHeaders(), body: JSON.stringify(payload) });
+    const res = await fetch(url, { method: 'POST', headers: this.getHeaders(), body: JSON.stringify(payload), signal: AbortSignal.timeout(15000) });
     const data = await res.json().catch(() => ({}));
 
     if (!res.ok) {
@@ -378,7 +382,7 @@ export class SarvamVoiceService {
     const query = new URLSearchParams({ start_datetime: start, end_datetime: end, limit: String(limit), offset: String(offset) });
     const url = `${SARVAM_API_BASE}/analytics/v1/${config.orgId}/${config.workspaceId}/${finalAppId}/interactions?${query.toString()}`;
 
-    const res = await fetch(url, { method: 'GET', headers: this.getHeaders() });
+    const res = await fetch(url, { method: 'GET', headers: this.getHeaders(), signal: AbortSignal.timeout(10000) });
     if (!res.ok) { const d = await res.json().catch(() => ({})); throw new Error(d.detail || d.message || `Failed (${res.status})`); }
     return res.json();
   }
@@ -388,7 +392,7 @@ export class SarvamVoiceService {
     const finalAppId = appId || config.appId;
     if (!finalAppId || !interactionId) throw new Error('Both app_id and interaction_id are required.');
     const url = `${SARVAM_API_BASE}/analytics/v1/${config.orgId}/${config.workspaceId}/${finalAppId}/transcripts/${interactionId}`;
-    const res = await fetch(url, { method: 'GET', headers: this.getHeaders() });
+    const res = await fetch(url, { method: 'GET', headers: this.getHeaders(), signal: AbortSignal.timeout(10000) });
     if (!res.ok) { const d = await res.json().catch(() => ({})); throw new Error(d.detail || d.message || `Failed (${res.status})`); }
     return res.json();
   }
@@ -398,7 +402,7 @@ export class SarvamVoiceService {
     const finalAppId = appId || config.appId;
     if (!finalAppId || !interactionId) throw new Error('Both app_id and interaction_id are required.');
     const url = `${SARVAM_API_BASE}/analytics/v1/${config.orgId}/${config.workspaceId}/${finalAppId}/recordings/${interactionId}`;
-    const res = await fetch(url, { method: 'GET', headers: this.getHeaders() });
+    const res = await fetch(url, { method: 'GET', headers: this.getHeaders(), signal: AbortSignal.timeout(10000) });
     if (!res.ok) { const d = await res.json().catch(() => ({})); throw new Error(d.detail || d.message || `Failed (${res.status})`); }
     return res.json();
   }

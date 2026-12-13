@@ -1,12 +1,13 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { api } from '../api/client.js';
 import { EnterpriseIcon } from '../components/EnterpriseIcon.jsx';
+import AiPageBanner from '../components/AiPageBanner.jsx';
 
 function formatInr(n) {
   return `₹${(Number(n) || 0).toLocaleString('en-IN')}`;
 }
 
-export default function SlotHistoryCheckPage() {
+export default function SlotHistoryCheckPage({ onOpenAssistant }) {
   const [city, setCity] = useState('Delhi');
   const [zone, setZone] = useState('Nehru place');
   const [keyword, setKeyword] = useState('General Dermatology');
@@ -61,7 +62,7 @@ export default function SlotHistoryCheckPage() {
     <div className="fade-in">
       <div className="page-header">
         <div>
-          <h1 className="page-title">Slot_History_Check</h1>
+          <h1 className="page-title">Slot History Check</h1>
           <p className="text-sm text-secondary mt-1">
             Slot pricing, covered localities, 365-day utilization &amp; historical Scorecard bookings
           </p>
@@ -73,6 +74,13 @@ export default function SlotHistoryCheckPage() {
       </div>
 
       {error && <div className="alert alert-error">{error}</div>}
+
+      <AiPageBanner
+        activePage="slot-history"
+        pageLabel="Slot History Check"
+        contextData={{ selected: { city, zone, keyword, position }, quote, totalMatchingSlots: data?.totalMatchingSlots, totalMatchingHistory: data?.totalMatchingHistory }}
+        onOpenAssistant={onOpenAssistant}
+      />
 
       {/* Cascading Slot Filter Bar */}
       <div className="card mb-6" style={{ padding: '18px 20px' }}>

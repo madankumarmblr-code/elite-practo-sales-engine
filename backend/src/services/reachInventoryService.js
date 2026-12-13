@@ -200,11 +200,24 @@ class ReachInventoryService {
   getZones(city) {
     this.ensureLoaded();
     if (!city) return [];
-    const zones = this.zonesByCity.get(String(city).trim());
+    const target = String(city).trim().toLowerCase();
+    let zones = this.zonesByCity.get(String(city).trim());
+    if (!zones) {
+      for (const [k, v] of this.zonesByCity.entries()) {
+        if (k.toLowerCase() === target) {
+          zones = v;
+          break;
+        }
+      }
+    }
     if (!zones) return [];
-    return Array.from(zones)
-      .filter((z) => !z.toLowerCase().endsWith('-cityinventory'))
-      .sort((a, b) => a.localeCompare(b));
+    return Array.from(zones).sort((a, b) => {
+      const aCityInv = a.toLowerCase().endsWith('-cityinventory');
+      const bCityInv = b.toLowerCase().endsWith('-cityinventory');
+      if (aCityInv && !bCityInv) return -1;
+      if (!aCityInv && bCityInv) return 1;
+      return a.localeCompare(b);
+    });
   }
 
   getSpecialities(city, zone) {

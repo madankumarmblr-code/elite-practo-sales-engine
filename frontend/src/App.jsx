@@ -9,6 +9,7 @@ import LeadScraperPage from './pages/LeadScraperPage.jsx';
 import LeadsPage from './pages/LeadsPage.jsx';
 import AutopilotPage from './pages/AutopilotPage.jsx';
 import ProposalSuitePage from './pages/ProposalSuitePage.jsx';
+import CustomProposalStudioPage from './pages/CustomProposalStudioPage.jsx';
 import ReachInventoryPage from './pages/ReachInventoryPage.jsx';
 import OrderWiseStatusPage from './pages/OrderWiseStatusPage.jsx';
 import RoiOverallPage from './pages/RoiOverallPage.jsx';
@@ -20,6 +21,8 @@ import ServerStatusPage from './pages/ServerStatusPage.jsx';
 import UsersManagementPage from './pages/UsersManagementPage.jsx';
 import IntegrationsPage from './pages/IntegrationsPage.jsx';
 import AuditPage from './pages/AuditPage.jsx';
+import NemotronBrowserPage from './pages/NemotronBrowserPage.jsx';
+import GlobalAiAssistant from './components/GlobalAiAssistant.jsx';
 
 import EnterpriseIcon from './components/EnterpriseIcon.jsx';
 
@@ -28,6 +31,7 @@ const NAV = [
   { id: null, label: 'DISCOVERY & CRM', section: true },
   { id: 'scraper', iconName: 'search', label: 'Lead Scraper' },
   { id: 'leads', iconName: 'users', label: 'CRM Leads' },
+  { id: 'nemotron-browser', iconName: 'globe', label: 'Nemotron Search & Browser' },
   { id: null, label: 'AUTOMATION & OUTREACH', section: true },
   { id: 'autopilot', iconName: 'zap', label: 'Autopilot AI' },
   { id: 'voice', iconName: 'phone', label: 'Call AI Studio' },
@@ -35,13 +39,14 @@ const NAV = [
   { id: 'email', iconName: 'mail', label: 'Email AI Studio' },
   { id: null, label: 'COMMERCIAL & INVENTORY', section: true },
   { id: 'proposals', iconName: 'file-text', label: 'Proposal Suite' },
-  { id: 'inventory', iconName: 'layers', label: 'Reach Inventory Check' },
-  { id: 'order-status', iconName: 'file-text', label: 'Order Wise Status' },
-  { id: 'roi-overall', iconName: 'bar-chart', label: 'Dashboard ROI Overall' },
-  { id: 'slot-history', iconName: 'history', label: 'Slot_History_Check' },
+  { id: 'custom-proposals', iconName: 'tag', label: 'Custom Proposal Studio' },
+  { id: 'inventory', iconName: 'layers', label: 'Reach Inventory' },
+  { id: 'order-status', iconName: 'check-circle', label: 'Order Wise Status' },
+  { id: 'roi-overall', iconName: 'analytics', label: 'ROI Overall' },
+  { id: 'slot-history', iconName: 'map-pin', label: 'Slot History Check' },
   { id: null, label: 'SYSTEM & SETTINGS', section: true },
   { id: 'status', iconName: 'activity', label: 'Server Status' },
-  { id: 'users', iconName: 'users', label: 'Users & Permissions' },
+  { id: 'users', iconName: 'award', label: 'Users & Permissions' },
   { id: 'integrations', iconName: 'sliders', label: 'API & Storage' },
   { id: 'audit', iconName: 'shield', label: 'Audit & Compliance' },
 ];
@@ -134,6 +139,7 @@ function Sidebar({ user, activePage, setActivePage, onLogout, onShowLogin }) {
 export default function App() {
   const [user, setUser] = useState(null);
   const [authChecked, setAuthChecked] = useState(false);
+  const [assistantOpen, setAssistantOpen] = useState(false);
   const [activePage, setActivePageState] = useState(() => {
     try {
       const params = new URLSearchParams(window.location.search);
@@ -143,9 +149,9 @@ export default function App() {
         const hashPage = window.location.hash.replace('#', '').trim();
         if (hashPage) return hashPage;
       }
-      return localStorage.getItem('elite_active_page') || 'leads';
+      return localStorage.getItem('elite_active_page') || 'dashboard';
     } catch {
-      return 'leads';
+      return 'dashboard';
     }
   });
 
@@ -223,16 +229,20 @@ export default function App() {
     return <LoginPage onLogin={handleLogin} />;
   }
 
+  const openAssistant = useCallback(() => setAssistantOpen(true), []);
+
   const PAGE_MAP = {
-    dashboard: <DashboardPage />,
+    dashboard: <DashboardPage onOpenAssistant={openAssistant} />,
     scraper: <LeadScraperPage />,
     leads: <LeadsPage />,
+    'nemotron-browser': <NemotronBrowserPage />,
     autopilot: <AutopilotPage />,
     proposals: <ProposalSuitePage />,
+    'custom-proposals': <CustomProposalStudioPage onOpenAssistant={openAssistant} />,
     inventory: <ReachInventoryPage />,
-    'order-status': <OrderWiseStatusPage />,
-    'roi-overall': <RoiOverallPage />,
-    'slot-history': <SlotHistoryCheckPage />,
+    'order-status': <OrderWiseStatusPage onOpenAssistant={openAssistant} />,
+    'roi-overall': <RoiOverallPage onOpenAssistant={openAssistant} />,
+    'slot-history': <SlotHistoryCheckPage onOpenAssistant={openAssistant} />,
     voice: <VoiceCallsPage />,
     whatsapp: <WhatsAppPage />,
     email: <EmailAIPage />,
@@ -257,6 +267,7 @@ export default function App() {
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
         {/* Top Header Bar across all views */}
         <header
+          className="no-print"
           style={{
             height: 62,
             background: 'rgba(255, 255, 255, 0.92)',
@@ -293,8 +304,30 @@ export default function App() {
             </span>
           </div>
 
-          {/* Right: Quick actions, notifications, status, user */}
-          <div className="flex items-center gap-4">
+          {/* Right: AI Assistant, Quick actions, notifications, status, user */}
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              style={{ borderRadius: 9999, padding: '6px 13px', fontSize: 12 }}
+              onClick={() => setAssistantOpen(true)}
+              title="Open NVIDIA Nemotron 3 Ultra AI Copilot"
+            >
+              <EnterpriseIcon name="zap" size={13} />
+              <span>Ask Nemotron AI</span>
+            </button>
+
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              style={{ borderRadius: 9999, padding: '6px 12px', fontSize: 12 }}
+              onClick={() => setActivePage('nemotron-browser')}
+              title="Open Nemotron Search & Web Browser"
+            >
+              <EnterpriseIcon name="globe" size={13} />
+              <span>AI Browser</span>
+            </button>
+
             {/* Live Server Status Quick Link */}
             <button
               type="button"
@@ -365,10 +398,19 @@ export default function App() {
         {/* Main Content Area */}
         <main className="main-content" style={{ flex: 1, padding: 28, overflowY: 'auto' }}>
           <ErrorBoundary key={activePage}>
-            {PAGE_MAP[activePage] || <LeadScraperPage />}
+            {PAGE_MAP[activePage] || <DashboardPage onOpenAssistant={openAssistant} />}
           </ErrorBoundary>
         </main>
       </div>
+
+      {/* Global NVIDIA Nemotron 3 Ultra Copilot across ALL pages */}
+      <GlobalAiAssistant
+        isOpen={assistantOpen}
+        onClose={() => setAssistantOpen(false)}
+        activePage={activePage}
+        pageLabel={currentNav.label}
+        onOpenBrowser={() => setActivePage('nemotron-browser')}
+      />
     </div>
   );
 }

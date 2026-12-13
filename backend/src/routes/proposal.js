@@ -5,6 +5,7 @@ import { reachInventoryService } from '../services/reachInventoryService.js';
 import { logEvent } from '../services/logger.js';
 import { recordAuditLog } from '../services/auditLogger.js';
 import { persistDurableDbNow } from '../services/dbSnapshot.js';
+import { nemotronChat } from '../services/aiAssist.js';
 
 const now = () => new Date().toISOString();
 
@@ -144,5 +145,151 @@ export function registerProposalRoutes(app) {
 
     const waLink = `https://wa.me/?text=${encodeURIComponent(message)}`;
     res.json({ message, waLink });
+  });
+
+  // ── Custom Proposal Studio (PDF-Grade Interactive Decks) ──────────────────
+  app.get('/api/custom-proposals', authRequired, requirePermission('pitch:read', 'proposals:read'), (_req, res) => {
+    const rows = db.prepare('SELECT * FROM custom_proposals ORDER BY updated_at DESC LIMIT 60').all();
+    res.json(rows.map((r) => ({
+      ...r,
+      payload: (() => { try { return JSON.parse(r.payload); } catch { return {}; } })(),
+    })));
+  });
+
+  app.post('/api/custom-proposals', authRequired, requirePermission('pitch:write', 'proposals:create'), async (req, res) => {
+    const b = req.body || {};
+    const id = `cprop_${nanoid(10)}`;
+    const ts = now();
+
+    db.prepare(`
+      INSERT INTO custom_proposals (
+        id, title, template_key, clinic_name, doctor_name, city, speciality,
+        status, offer_total, payload, created_by, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(
+      id,
+      String(b.title || `${b.clinicName || 'Clinic'} — Spotlight Proposal`),
+      String(b.templateKey || 'spotlight_reservation'),
+      String(b.clinicName || 'Clinic'),
+      String(b.doctorName || ''),
+      String(b.city || 'Bangalore'),
+      String(b.speciality || 'Dentistry'),
+      String(b.status || 'draft'),
+      Number(b.offerTotal) || 0,
+      JSON.stringify(b.payload || {}),
+      req.user?.name || 'Practo Rep',
+      ts,
+      ts
+    );
+
+    recordAuditLog({
+      req,
+      action: 'custom_proposal.create',
+      entityType: 'custom_proposal',
+      entityId: id,
+      details: `Created custom proposal "${b.title || b.clinicName}"`,
+    });
+
+    await persistDurableDbNow({ force: true });
+    res.status(201).json({ id, ok: true, createdAt: ts, updatedAt: ts });
+  });
+
+  app.put('/api/custom-proposals/:id', authRequired, requirePermission('pitch:write', 'proposals:create'), async (req, res) => {
+    const existing = db.prepare('SELECT id FROM custom_proposals WHERE id = ?').get(req.params.id);
+    if (!existing) return res.status(404).json({ error: 'Custom proposal not found' });
+
+    const b = req.body || {};
+    const ts = now();
+    db.prepare(`
+      UPDATE custom_proposals SET
+        title = ?, template_key = ?, clinic_name = ?, doctor_name = ?, city = ?,
+        speciality = ?, status = ?, offer_total = ?, payload = ?, updated_at = ?
+      WHERE id = ?
+    `).run(
+      String(b.title || 'Custom Proposal'),
+      String(b.templateKey || 'spotlight_reservation'),
+      String(b.clinicName || 'Clinic'),
+      String(b.doctorName || ''),
+      String(b.city || 'Bangalore'),
+      String(b.speciality || 'Dentistry'),
+      String(b.status || 'draft'),
+      Number(b.offerTotal) || 0,
+      JSON.stringify(b.payload || {}),
+      ts,
+      req.params.id
+    );
+
+    await persistDurableDbNow({ force: true });
+    res.json({ ok: true, id: req.params.id, updatedAt: ts });
+  });
+
+  app.delete('/api/custom-proposals/:id', authRequired, requirePermission('pitch:write', 'proposals:create'), async (req, res) => {
+    const existing = db.prepare('SELECT id FROM custom_proposals WHERE id = ?').get(req.params.id);
+    if (!existing) return res.status(404).json({ error: 'Custom proposal not found' });
+    db.prepare('DELETE FROM custom_proposals WHERE id = ?').run(req.params.id);
+    await persistDurableDbNow({ force: true });
+    res.json({ ok: true });
+  });
+
+  app.post('/api/custom-proposals/ai-draft', authRequired, requirePermission('pitch:write', 'leads:read'), async (req, res) => {
+    const {
+      clinicName = 'Premier Clinic',
+      doctorName = 'Doctor',
+      city = 'Bangalore',
+      zone = 'HSR Layout',
+      speciality = 'General Dentistry',
+      position = '1st Position',
+      durationMonths = 3,
+      offerRateInclGst = 90720,
+      goal = 'Highlight local demand, catchment advantage, break-even economics, and urgency',
+    } = req.body || {};
+
+    try {
+      const prompt = `Create a JSON object (valid raw JSON only, no markdown fences) to customize a Practo Reach Spotlight PDF Partnership Proposal for:
+Clinic: ${clinicName}
+Doctor/Lead: ${doctorName}
+City: ${city}, Zone: ${zone}
+Speciality: ${speciality}
+Slot: ${position} for ${durationMonths} Months (Offer ₹${Number(offerRateInclGst).toLocaleString('en-IN')} incl. GST)
+Goal: ${goal}
+
+Return JSON with exact keys:
+{
+  "headline": "short punchy proposal title (max 10 words)",
+  "subheadline": "1-sentence executive subtitle",
+  "whyMatters": "2-3 sentences tailored to this clinic, speciality, and locality demand",
+  "qaEligibilityNote": "1-2 sentences explaining why this clinic qualifies for management QA slot",
+  "urgencyBanner": "1 crisp urgency line referencing limited slots",
+  "closingNote": "2-sentence CTA paragraph for the doctor",
+  "suggestedNextSteps": ["step 1", "step 2", "step 3", "step 4"]
+}`;
+
+      const raw = await nemotronChat({
+        messages: [
+          { role: 'system', content: 'You are an expert Practo Enterprise Commercial Strategist. Output strictly valid JSON with no markdown.' },
+          { role: 'user', content: prompt },
+        ],
+        maxTokens: 700,
+        temperature: 0.35,
+      });
+
+      let parsed = null;
+      try {
+        const cleaned = String(raw || '').replace(/```json|```/gi, '').trim();
+        const start = cleaned.indexOf('{');
+        const end = cleaned.lastIndexOf('}');
+        parsed = JSON.parse(start >= 0 && end >= start ? cleaned.slice(start, end + 1) : cleaned);
+      } catch {
+        parsed = {
+          headline: `${zone} ${position} Spotlight Proposal for ${clinicName}`,
+          subheadline: `Hyper-local ${speciality} visibility, traffic analytics, and break-even ROI plan prepared for ${clinicName}.`,
+          whyMatters: String(raw || '').slice(0, 320) || `${clinicName} in ${zone}, ${city} can capture high-intent ${speciality} patients searching across neighboring catchment localities.`,
+        };
+      }
+
+      res.json({ ok: true, draft: parsed, model: 'nvidia/nemotron-3-ultra-550b-a55b' });
+    } catch (err) {
+      res.status(500).json({ error: err.message || 'AI Proposal Draft failed' });
+    }
   });
 }

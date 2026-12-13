@@ -9,6 +9,7 @@ import { registerIntegrationsRoutes } from './routes/integrations.js';
 import { registerScraperRoutes } from './routes/scraper.js';
 import { registerProposalRoutes } from './routes/proposal.js';
 import { registerToolkitRoutes } from './routes/toolkit.js';
+import { registerAiRoutes } from './routes/ai.js';
 import { registerAutopilotRoutes } from './routes/autopilot.js';
 import { registerUsersRoutes } from './routes/users.js';
 import { registerStatusRoutes } from './routes/status.js';
@@ -43,6 +44,7 @@ export function createApp() {
   registerScraperRoutes(app);
   registerProposalRoutes(app);
   registerToolkitRoutes(app);
+  registerAiRoutes(app);
   registerAutopilotRoutes(app);
   registerUsersRoutes(app);
   registerStatusRoutes(app);

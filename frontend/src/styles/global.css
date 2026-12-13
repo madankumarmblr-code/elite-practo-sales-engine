@@ -700,3 +700,93 @@ tr:hover td { background: #f8fafc; }
   color: var(--practo-navy);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
 }
+
+/* ── Custom Proposal Studio: Motion, 3D Transforms & Data-App Standards ───── */
+.studio-dm {
+  font-family: 'DM Sans', var(--font-sans);
+}
+
+.font-mono-data {
+  font-family: 'JetBrains Mono', monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes springRise {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.motion-enter {
+  animation: springRise 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.perspective-scene {
+  perspective: 1100px;
+}
+
+.card-3d {
+  transform-style: preserve-3d;
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.24s ease;
+  will-change: transform;
+}
+
+.card-3d-layer {
+  transform: translateZ(20px);
+}
+
+.proposal-page-sheet {
+  background: #ffffff;
+  color: #0f172a;
+  border: 1px solid #e4e4e7;
+  border-radius: 12px;
+  padding: 32px 36px;
+  box-shadow: 0 12px 36px -12px rgba(15, 23, 42, 0.12);
+  margin-bottom: 20px;
+  position: relative;
+  overflow: hidden;
+  page-break-after: always;
+}
+
+.proposal-page-sheet:last-child {
+  page-break-after: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .motion-enter,
+  .fade-in {
+    animation: none !important;
+  }
+  .card-3d {
+    transform: none !important;
+    transition: none !important;
+  }
+}
+
+@media print {
+  .sidebar,
+  .top-header,
+  .no-print {
+    display: none !important;
+  }
+  .main-content,
+  .page-container {
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    background: #ffffff !important;
+  }
+  .proposal-page-sheet {
+    box-shadow: none !important;
+    border: none !important;
+    border-radius: 0 !important;
+    padding: 16px 20px !important;
+    margin: 0 0 12px 0 !important;
+  }
+}

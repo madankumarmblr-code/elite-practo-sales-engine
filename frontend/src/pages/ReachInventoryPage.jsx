@@ -126,13 +126,19 @@ export default function ReachInventoryPage({ onSelectSlotForProposal }) {
 
   // Cascading zones when searchCity changes
   useEffect(() => {
-    if (searchCity) {
-      api.getInventoryZones(searchCity).then((z) => {
-        setZones(z || []);
-        setSearchZone('');
-        setSpecialities([]);
-      }).catch(() => {});
+    if (!searchCity) {
+      setZones([]);
+      setSearchZone('');
+      setSpecialities([]);
+      setSearchSpec('');
+      return;
     }
+    api.getInventoryZones(searchCity).then((z) => {
+      setZones(z || []);
+      setSearchZone('');
+      setSpecialities([]);
+      setSearchSpec('');
+    }).catch(() => {});
   }, [searchCity]);
 
   // Cascading specialities when searchZone changes
@@ -142,6 +148,9 @@ export default function ReachInventoryPage({ onSelectSlotForProposal }) {
         setSpecialities(s || []);
         setSearchSpec('');
       }).catch(() => {});
+    } else {
+      setSpecialities([]);
+      setSearchSpec('');
     }
   }, [searchCity, searchZone]);
 
@@ -166,10 +175,10 @@ export default function ReachInventoryPage({ onSelectSlotForProposal }) {
     }
   }
 
-  // Auto-search on mount
+  // Auto-search when directory filters change
   useEffect(() => {
     handleSearch();
-  }, []); // eslint-disable-line
+  }, [searchCity, searchZone, searchSpec, searchPosition, availableOnly]); // eslint-disable-line
 
   function exportInventoryCsv(itemsToExport, filename) {
     if (!itemsToExport || itemsToExport.length === 0) return;
@@ -547,9 +556,14 @@ export default function ReachInventoryPage({ onSelectSlotForProposal }) {
                     disabled={!searchCity || zones.length === 0}
                   >
                     <option value="">{zones.length === 0 ? 'Select City first' : 'All Zones'}</option>
-                    {zones.map((z) => (
-                      <option key={z} value={z}>{z}</option>
-                    ))}
+                    {zones.map((z) => {
+                      const isCityInv = z.toLowerCase().endsWith('-cityinventory');
+                      return (
+                        <option key={z} value={z}>
+                          {isCityInv ? `🌐 ${z} (Full City Inventory)` : z}
+                        </option>
+                      );
+                    })}
                   </select>
                 </div>
 

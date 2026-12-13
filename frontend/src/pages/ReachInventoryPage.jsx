@@ -25,7 +25,7 @@ function getSpecIcon(spec) {
   return '🏥';
 }
 
-export default function ReachInventoryPage({ onSelectSlotForProposal }) {
+export default function ReachInventoryPage({ onSelectSlotForProposal, onOpenCustomProposal }) {
   const [activeTab, setActiveTab] = useState('newly_opened'); // 'newly_opened' | 'directory'
   const [stats, setStats] = useState(null);
   const [cities, setCities] = useState([]);
@@ -495,13 +495,21 @@ export default function ReachInventoryPage({ onSelectSlotForProposal }) {
                                 className="btn btn-primary btn-sm"
                                 style={{ padding: '4px 8px', fontSize: 11, fontWeight: 700 }}
                                 onClick={() => {
-                                  if (onSelectSlotForProposal) onSelectSlotForProposal(slot);
-                                  else {
-                                    window.location.href = `/?tab=proposals&slot=${encodeURIComponent(slot.speciality)}&zone=${encodeURIComponent(slot.zone)}&city=${encodeURIComponent(slot.city)}`;
-                                  }
+                                  if (onOpenCustomProposal) onOpenCustomProposal(slot);
+                                  else if (onSelectSlotForProposal) onSelectSlotForProposal(slot);
                                 }}
                               >
-                                📑 Proposal
+                                🎨 Studio
+                              </button>
+                              <button
+                                type="button"
+                                className="btn btn-secondary btn-sm"
+                                style={{ padding: '4px 8px', fontSize: 11, fontWeight: 700 }}
+                                onClick={() => {
+                                  if (onSelectSlotForProposal) onSelectSlotForProposal(slot);
+                                }}
+                              >
+                                📑 Quote
                               </button>
                               <button
                                 type="button"
@@ -667,9 +675,20 @@ export default function ReachInventoryPage({ onSelectSlotForProposal }) {
                           <td className="font-bold">₹{r.price6M.toLocaleString('en-IN')}<span className="text-xs text-muted font-normal">/mo</span></td>
                           <td className="font-bold">₹{r.price12M.toLocaleString('en-IN')}<span className="text-xs text-muted font-normal">/mo</span></td>
                           <td>
-                            <span className={`badge ${isAvailable ? 'badge-blue' : 'badge-warn'}`}>
-                              {isAvailable ? 'Bookable' : 'Waitlist'}
-                            </span>
+                            <div className="flex items-center gap-1.5">
+                              <span className={`badge ${isAvailable ? 'badge-blue' : 'badge-warn'}`}>
+                                {isAvailable ? 'Bookable' : 'Waitlist'}
+                              </span>
+                              <button
+                                type="button"
+                                className="btn btn-ghost btn-sm"
+                                style={{ padding: '2px 7px', fontSize: 11 }}
+                                onClick={() => (onOpenCustomProposal || onSelectSlotForProposal)?.(r)}
+                                title="Open slot in Custom Proposal Studio"
+                              >
+                                🎨 Studio
+                              </button>
+                            </div>
                           </td>
                         </tr>
                       );

@@ -1,31 +1,31 @@
-import React, { useState, useCallback, useEffect } from 'react';
+import React, { useState, useCallback, useEffect, lazy, Suspense } from 'react';
 import { api, getToken, setToken } from './api/client.js';
 import PractoLogo from './components/PractoLogo.jsx';
 import NotificationBell from './components/NotificationBell.jsx';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
 import LoginPage from './pages/LoginPage.jsx';
-import DashboardPage from './pages/DashboardPage.jsx';
-import LeadScraperPage from './pages/LeadScraperPage.jsx';
-import LeadsPage from './pages/LeadsPage.jsx';
-import AutopilotPage from './pages/AutopilotPage.jsx';
-import ProposalSuitePage from './pages/ProposalSuitePage.jsx';
-import CustomProposalStudioPage from './pages/CustomProposalStudioPage.jsx';
-import ReachInventoryPage from './pages/ReachInventoryPage.jsx';
-import ReachAlertsPage from './pages/ReachAlertsPage.jsx';
-import OrderWiseStatusPage from './pages/OrderWiseStatusPage.jsx';
-import RoiOverallPage from './pages/RoiOverallPage.jsx';
-import SlotHistoryCheckPage from './pages/SlotHistoryCheckPage.jsx';
-import VoiceCallsPage from './pages/VoiceCallsPage.jsx';
-import WhatsAppPage from './pages/WhatsAppPage.jsx';
-import EmailAIPage from './pages/EmailAIPage.jsx';
-import ServerStatusPage from './pages/ServerStatusPage.jsx';
-import UsersManagementPage from './pages/UsersManagementPage.jsx';
-import IntegrationsPage from './pages/IntegrationsPage.jsx';
-import AuditPage from './pages/AuditPage.jsx';
-import NemotronBrowserPage from './pages/NemotronBrowserPage.jsx';
 import GlobalAiAssistant from './components/GlobalAiAssistant.jsx';
-
 import EnterpriseIcon from './components/EnterpriseIcon.jsx';
+
+const DashboardPage = lazy(() => import('./pages/DashboardPage.jsx'));
+const LeadScraperPage = lazy(() => import('./pages/LeadScraperPage.jsx'));
+const LeadsPage = lazy(() => import('./pages/LeadsPage.jsx'));
+const AutopilotPage = lazy(() => import('./pages/AutopilotPage.jsx'));
+const ProposalSuitePage = lazy(() => import('./pages/ProposalSuitePage.jsx'));
+const CustomProposalStudioPage = lazy(() => import('./pages/CustomProposalStudioPage.jsx'));
+const ReachInventoryPage = lazy(() => import('./pages/ReachInventoryPage.jsx'));
+const ReachAlertsPage = lazy(() => import('./pages/ReachAlertsPage.jsx'));
+const OrderWiseStatusPage = lazy(() => import('./pages/OrderWiseStatusPage.jsx'));
+const RoiOverallPage = lazy(() => import('./pages/RoiOverallPage.jsx'));
+const SlotHistoryCheckPage = lazy(() => import('./pages/SlotHistoryCheckPage.jsx'));
+const VoiceCallsPage = lazy(() => import('./pages/VoiceCallsPage.jsx'));
+const WhatsAppPage = lazy(() => import('./pages/WhatsAppPage.jsx'));
+const EmailAIPage = lazy(() => import('./pages/EmailAIPage.jsx'));
+const ServerStatusPage = lazy(() => import('./pages/ServerStatusPage.jsx'));
+const UsersManagementPage = lazy(() => import('./pages/UsersManagementPage.jsx'));
+const IntegrationsPage = lazy(() => import('./pages/IntegrationsPage.jsx'));
+const AuditPage = lazy(() => import('./pages/AuditPage.jsx'));
+const NemotronBrowserPage = lazy(() => import('./pages/NemotronBrowserPage.jsx'));
 
 const NAV = [
   { id: 'dashboard', iconName: 'bar-chart', label: 'Dashboard' },
@@ -218,6 +218,16 @@ export default function App() {
   }, []);
 
   const openAssistant = useCallback(() => setAssistantOpen(true), []);
+  const [pendingProposalSlot, setPendingProposalSlot] = useState(null);
+  const consumeProposalSlot = useCallback(() => setPendingProposalSlot(null), []);
+  const openCustomProposalWithSlot = useCallback((slot) => {
+    setPendingProposalSlot(slot || null);
+    setActivePage('custom-proposals');
+  }, [setActivePage]);
+  const openProposalSuiteWithSlot = useCallback((slot) => {
+    setPendingProposalSlot(slot || null);
+    setActivePage('proposals');
+  }, [setActivePage]);
 
   if (!authChecked) {
     return (
@@ -239,10 +249,27 @@ export default function App() {
     leads: <LeadsPage />,
     'nemotron-browser': <NemotronBrowserPage />,
     autopilot: <AutopilotPage />,
-    proposals: <ProposalSuitePage />,
-    'custom-proposals': <CustomProposalStudioPage onOpenAssistant={openAssistant} />,
-    inventory: <ReachInventoryPage />,
-    'reach-alerts': <ReachAlertsPage onOpenAssistant={openAssistant} onNavigate={setActivePage} />,
+    proposals: <ProposalSuitePage incomingSlot={pendingProposalSlot} onConsumeSlot={consumeProposalSlot} />,
+    'custom-proposals': (
+      <CustomProposalStudioPage
+        onOpenAssistant={openAssistant}
+        incomingSlot={pendingProposalSlot}
+        onConsumeSlot={consumeProposalSlot}
+      />
+    ),
+    inventory: (
+      <ReachInventoryPage
+        onSelectSlotForProposal={openProposalSuiteWithSlot}
+        onOpenCustomProposal={openCustomProposalWithSlot}
+      />
+    ),
+    'reach-alerts': (
+      <ReachAlertsPage
+        onOpenAssistant={openAssistant}
+        onNavigate={setActivePage}
+        onOpenCustomProposal={openCustomProposalWithSlot}
+      />
+    ),
     'order-status': <OrderWiseStatusPage onOpenAssistant={openAssistant} />,
     'roi-overall': <RoiOverallPage onOpenAssistant={openAssistant} />,
     'slot-history': <SlotHistoryCheckPage onOpenAssistant={openAssistant} />,
@@ -401,7 +428,16 @@ export default function App() {
         {/* Main Content Area */}
         <main className="main-content" style={{ flex: 1, padding: 28, overflowY: 'auto' }}>
           <ErrorBoundary key={activePage}>
-            {PAGE_MAP[activePage] || <DashboardPage onOpenAssistant={openAssistant} />}
+            <Suspense
+              fallback={(
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 320, gap: 12 }}>
+                  <div className="spinner" style={{ width: 28, height: 28 }} />
+                  <span className="text-sm text-secondary">Loading module...</span>
+                </div>
+              )}
+            >
+              {PAGE_MAP[activePage] || <DashboardPage onOpenAssistant={openAssistant} />}
+            </Suspense>
           </ErrorBoundary>
         </main>
       </div>

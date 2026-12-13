@@ -3,7 +3,7 @@ import { api } from '../api/client.js';
 import PractoLogo from '../components/PractoLogo.jsx';
 import AiPageBanner from '../components/AiPageBanner.jsx';
 
-export default function ReachAlertsPage({ onOpenAssistant, onNavigate }) {
+export default function ReachAlertsPage({ onOpenAssistant, onNavigate, onOpenCustomProposal }) {
   const [activeTab, setActiveTab] = useState('upcoming'); // 'upcoming' | 'opened' | 'inventory'
   const [city, setCity] = useState('');
   const [zone, setZone] = useState('');
@@ -419,7 +419,10 @@ export default function ReachAlertsPage({ onOpenAssistant, onNavigate }) {
                           type="button"
                           className="btn btn-primary btn-sm"
                           style={{ padding: '4px 9px', fontSize: 11 }}
-                          onClick={() => onNavigate?.('custom-proposals')}
+                          onClick={() => {
+                            if (onOpenCustomProposal) onOpenCustomProposal(u);
+                            else onNavigate?.('custom-proposals');
+                          }}
                         >
                           🎨 Pitch Slot
                         </button>
@@ -494,7 +497,10 @@ export default function ReachAlertsPage({ onOpenAssistant, onNavigate }) {
                           type="button"
                           className="btn btn-primary btn-sm"
                           style={{ padding: '4px 9px', fontSize: 11 }}
-                          onClick={() => onNavigate?.('custom-proposals')}
+                          onClick={() => {
+                            if (onOpenCustomProposal) onOpenCustomProposal(o);
+                            else onNavigate?.('custom-proposals');
+                          }}
                         >
                           📑 Proposal
                         </button>

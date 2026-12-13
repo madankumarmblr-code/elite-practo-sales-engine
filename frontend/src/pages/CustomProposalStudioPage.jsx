@@ -33,7 +33,7 @@ const SECTION_TOGGLES = [
   { key: 'benefitsAndNextSteps', label: 'Clinic Benefits, Terms, Next Steps & Contact' },
 ];
 
-export default function CustomProposalStudioPage({ onOpenAssistant }) {
+export default function CustomProposalStudioPage({ onOpenAssistant, incomingSlot, onConsumeSlot }) {
   const [doc, setDoc] = useState(() => buildPresetProposal('data_partnership'));
   const [editingId, setEditingId] = useState(null);
   const [editorTab, setEditorTab] = useState('client'); // 'client' | 'pricing' | 'sections' | 'data' | 'saved'
@@ -67,6 +67,36 @@ export default function CustomProposalStudioPage({ onOpenAssistant }) {
     api.getLeads({ limit: 50 }).then((r) => setLeads(r?.leads || [])).catch(() => {});
     api.getInventoryCities().then((c) => setInvCities(c || [])).catch(() => {});
   }, []);
+
+  useEffect(() => {
+    if (!incomingSlot) return;
+    const dur = Number(doc.durationMonths) || 3;
+    const spec = incomingSlot.speciality || incomingSlot.keyword || 'General Dentistry';
+    const zoneName = incomingSlot.zone || doc.zone;
+    const cityName = incomingSlot.city || doc.city;
+    const posNum = String(incomingSlot.position || '1').replace(/\D/g, '') || '1';
+    const posLabel = posNum === '1' ? '1st Position' : `${posNum}th Position`;
+    const monthly = dur >= 12 ? (incomingSlot.price12M || incomingSlot.price6M || incomingSlot.price3M) : dur >= 6 ? (incomingSlot.price6M || incomingSlot.price3M) : incomingSlot.price3M;
+    const offerIncl = monthly ? Math.round(Number(monthly) * dur * 1.18) : doc.offerRateInclGst;
+    const stdIncl = monthly ? Math.round(offerIncl * 1.85) : doc.standardRateInclGst;
+
+    setDoc((prev) => ({
+      ...prev,
+      city: cityName,
+      zone: zoneName,
+      speciality: spec,
+      position: posLabel,
+      clinicName: incomingSlot.practiceName || prev.clinicName,
+      proposalTitle: `${zoneName} ${posLabel} Spotlight for ${incomingSlot.practiceName || spec}`,
+      slotsOpenLabel: incomingSlot.availableSlots != null
+        ? `${incomingSlot.availableSlots} of ${incomingSlot.totalSlots || 1} Spotlight slots open`
+        : prev.slotsOpenLabel,
+      offerRateInclGst: offerIncl,
+      standardRateInclGst: stdIncl,
+    }));
+    showNotice('success', `Pre-filled Custom Proposal from Reach slot: ${zoneName} (${spec}) Pos #${posNum}.`);
+    onConsumeSlot?.();
+  }, [incomingSlot]); // eslint-disable-line
 
   useEffect(() => {
     if (!invCityPick) { setInvZones([]); return; }

@@ -692,5 +692,6 @@ ensureColumn('call_logs', 'interruption_count', "INTEGER DEFAULT 0");
 ensureColumn('call_logs', 'qa_coaching_notes', "TEXT DEFAULT ''");
 ensureColumn('call_logs', 'doctor_intent', "TEXT DEFAULT ''");
 ensureColumn('call_logs', 'audio_url', "TEXT DEFAULT ''");
+ensureColumn('commercial_proposals', 'status', "TEXT DEFAULT 'pending_approval'");
 
 export default db;

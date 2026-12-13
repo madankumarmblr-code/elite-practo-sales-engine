@@ -136,6 +136,22 @@ export function registerProposalRoutes(app) {
     })));
   });
 
+  app.patch('/api/proposals/:id/status', authRequired, requirePermission('pitch:write', 'proposals:approve'), async (req, res) => {
+    const existing = db.prepare('SELECT id FROM commercial_proposals WHERE id = ?').get(req.params.id);
+    if (!existing) return res.status(404).json({ error: 'Proposal not found' });
+    const nextStatus = String(req.body?.status || 'dispatched').trim();
+    db.prepare('UPDATE commercial_proposals SET status = ? WHERE id = ?').run(nextStatus, req.params.id);
+    recordAuditLog({
+      req,
+      action: 'proposal.status_update',
+      entityType: 'commercial_proposal',
+      entityId: req.params.id,
+      details: `Updated proposal status to ${nextStatus}`,
+    });
+    await persistDurableDbNow({ force: true });
+    res.json({ ok: true, id: req.params.id, status: nextStatus });
+  });
+
   // ── WhatsApp Proposal Summary Generator ───────────────────────────────────
   app.post('/api/proposals/whatsapp-summary', authRequired, requirePermission('pitch:read'), (req, res) => {
     const { clientName, clinicName, items = [], netAmount, senderName = 'Practo Team' } = req.body || {};

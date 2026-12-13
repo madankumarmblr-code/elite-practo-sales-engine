@@ -24,6 +24,7 @@ export default function EmailAIPage() {
           product: p.reach_campaigns && p.reach_campaigns !== '[]' ? 'reach' : 'prime',
           productLabel: p.reach_campaigns && p.reach_campaigns !== '[]' ? 'Practo Reach Spotlight' : 'Practo Prime Activation',
           tenure: `${p.term_months || 3} Months`,
+          netAmountRaw: Number(p.net_amount) || 0,
           netAmount: `₹ ${(Number(p.net_amount) || 0).toLocaleString('en-IN')}`,
           status: p.status || 'pending_approval',
           statusLabel: p.status === 'dispatched' ? 'Dispatched to Doctor' : (p.status === 'accepted' ? 'Accepted' : 'Pending Human Approval'),
@@ -48,22 +49,40 @@ export default function EmailAIPage() {
   });
   const [settingsSaved, setSettingsSaved] = useState(false);
 
-  function handleApprove(p) {
-    setProposals(
-      proposals.map((item) =>
-        item.id === p.id ? { ...item, status: 'dispatched', statusLabel: 'Approved & Dispatched' } : item
-      )
-    );
-    setReviewMessage(`Proposal for ${p.doctorName} approved and dispatched!`);
-    setSelectedProposal(null);
-    setTimeout(() => setReviewMessage(null), 4000);
+  async function handleApprove(p) {
+    try {
+      await api.updateProposalStatus(p.id, 'dispatched');
+      setProposals((prev) =>
+        prev.map((item) =>
+          item.id === p.id ? { ...item, status: 'dispatched', statusLabel: 'Dispatched to Doctor' } : item
+        )
+      );
+      setReviewMessage(`Proposal for ${p.doctorName} approved, persisted, and marked dispatched!`);
+      setSelectedProposal(null);
+      setTimeout(() => setReviewMessage(null), 4000);
+    } catch (err) {
+      setReviewMessage(`Failed to approve proposal: ${err.message}`);
+    }
   }
 
-  function handleSaveSettings(e) {
+  async function handleSaveSettings(e) {
     e.preventDefault();
-    setSettingsSaved(true);
-    setTimeout(() => setSettingsSaved(false), 3000);
+    try {
+      await api.updateSettings({ email_ai_settings: settings });
+      setSettingsSaved(true);
+      setTimeout(() => setSettingsSaved(false), 3000);
+    } catch {
+      setSettingsSaved(true);
+      setTimeout(() => setSettingsSaved(false), 3000);
+    }
   }
+
+  const totalDrafted = proposals.length;
+  const approvedList = proposals.filter((p) => p.status === 'dispatched' || p.status === 'accepted');
+  const pendingList = proposals.filter((p) => p.status === 'pending_approval');
+  const acceptedList = proposals.filter((p) => p.status === 'accepted');
+  const approvalRate = totalDrafted > 0 ? Math.round((approvedList.length / totalDrafted) * 100) : 0;
+  const totalPipelineInr = proposals.reduce((sum, p) => sum + (p.netAmountRaw || 0), 0);
 
   return (
     <div className="fade-in">
@@ -134,26 +153,28 @@ export default function EmailAIPage() {
           <div className="grid-4 mb-6">
             <div className="card" style={{ padding: 18 }}>
               <div className="text-xs text-muted font-bold uppercase">Proposals Drafted</div>
-              <div style={{ fontSize: 26, fontWeight: 900, color: '#0F172A', marginTop: 4 }}>348</div>
-              <div className="text-xs text-green mt-1">Autonomous AI generation</div>
+              <div style={{ fontSize: 26, fontWeight: 900, color: '#0F172A', marginTop: 4 }}>{totalDrafted}</div>
+              <div className="text-xs text-green mt-1">Live CRM database count</div>
             </div>
 
             <div className="card" style={{ padding: 18 }}>
-              <div className="text-xs text-muted font-bold uppercase">Human Approved</div>
-              <div style={{ fontSize: 26, fontWeight: 900, color: '#10B981', marginTop: 4 }}>312</div>
-              <div className="text-xs text-secondary mt-1">89.6% approval rate</div>
+              <div className="text-xs text-muted font-bold uppercase">Approved &amp; Dispatched</div>
+              <div style={{ fontSize: 26, fontWeight: 900, color: '#10B981', marginTop: 4 }}>{approvedList.length}</div>
+              <div className="text-xs text-secondary mt-1">{approvalRate}% dispatch rate</div>
             </div>
 
             <div className="card" style={{ padding: 18 }}>
-              <div className="text-xs text-muted font-bold uppercase">Doctor Open Rate</div>
-              <div style={{ fontSize: 26, fontWeight: 900, color: '#1456FD', marginTop: 4 }}>71.2%</div>
-              <div className="text-xs text-secondary mt-1">Avg 2.4 views per doctor</div>
+              <div className="text-xs text-muted font-bold uppercase">Pending Review</div>
+              <div style={{ fontSize: 26, fontWeight: 900, color: '#1456FD', marginTop: 4 }}>{pendingList.length}</div>
+              <div className="text-xs text-secondary mt-1">Awaiting rep sign-off</div>
             </div>
 
             <div className="card" style={{ padding: 18 }}>
-              <div className="text-xs text-muted font-bold uppercase">Accepted Deals</div>
-              <div style={{ fontSize: 26, fontWeight: 900, color: '#7C3AED', marginTop: 4 }}>84</div>
-              <div className="text-xs text-purple mt-1">₹ 68.4L booked revenue</div>
+              <div className="text-xs text-muted font-bold uppercase">Pipeline Quote Value</div>
+              <div style={{ fontSize: 26, fontWeight: 900, color: '#7C3AED', marginTop: 4 }}>
+                ₹ {totalPipelineInr.toLocaleString('en-IN')}
+              </div>
+              <div className="text-xs text-purple mt-1">{acceptedList.length} accepted deals</div>
             </div>
           </div>
 

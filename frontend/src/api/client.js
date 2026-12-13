@@ -153,6 +153,7 @@ export const api = {
   getProposals: () => get('/proposals'),
   listCommercialProposals: () => get('/proposals'),
   getProposalById: (id) => get(`/proposals/${id}`),
+  updateProposalStatus: (id, status) => patch(`/proposals/${id}/status`, { status }),
   generateWhatsAppSummary: (data) => post('/proposals/whatsapp-summary', data),
   listCustomProposals: () => get('/custom-proposals'),
   createCustomProposal: (data) => post('/custom-proposals', data),

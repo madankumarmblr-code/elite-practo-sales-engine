@@ -21,7 +21,7 @@ function formatCurrency(num) {
   return n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
-export default function ProposalSuitePage() {
+export default function ProposalSuitePage({ incomingSlot, onConsumeSlot }) {
   // Master catalog from Reach Inventory Service
   const [catalogCities, setCatalogCities] = useState([]);
 
@@ -125,6 +125,21 @@ export default function ProposalSuitePage() {
       addReachCampaign();
     }
   }, []); // eslint-disable-line
+
+  useEffect(() => {
+    if (!incomingSlot) return;
+    setHasReach(true);
+    if (incomingSlot.practiceName) setProfClientName(incomingSlot.practiceName);
+    addReachCampaign({
+      city: incomingSlot.city || 'Bangalore',
+      zone: incomingSlot.zone || '',
+      speciality: incomingSlot.speciality || incomingSlot.keyword || '',
+      position: String(incomingSlot.position || '1').replace(/\D/g, '') || '1',
+      term: '3',
+      price: Number(incomingSlot.price3M) || 9450,
+    });
+    onConsumeSlot?.();
+  }, [incomingSlot]); // eslint-disable-line
 
   // Add Reach Campaign Block
   function addReachCampaign(initData = {}) {

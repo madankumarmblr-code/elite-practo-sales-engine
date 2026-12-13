@@ -2,6 +2,7 @@ import os from 'os';
 import db from '../db/db.js';
 import { reachInventoryService } from '../services/reachInventoryService.js';
 import { authRequired } from '../auth/middleware.js';
+import { getNvidiaCredentials } from '../services/aiAssist.js';
 
 const startupTime = Date.now();
 
@@ -164,9 +165,14 @@ export function registerStatusRoutes(app) {
       {
         id: 'ai_pitch',
         name: 'NVIDIA Nemotron 3 Ultra AI Intelligence',
-        description: 'Enterprise doctor pitch synthesis and multi-channel script personalization powered by NVIDIA NIM',
-        status: 'operational',
-        latencyMs: 24,
+        description: (() => {
+          const creds = getNvidiaCredentials();
+          return creds.apiKey
+            ? 'Enterprise pitch synthesis, Global Copilot & Web Browser powered by NVIDIA NIM'
+            : 'NVIDIA_NEMOTRON_API_KEY missing — add key in Env or Integrations';
+        })(),
+        status: getNvidiaCredentials().apiKey ? 'operational' : 'degraded_performance',
+        latencyMs: getNvidiaCredentials().apiKey ? 24 : 0,
         uptimePct: '99.96%',
         lastChecked: new Date().toISOString(),
       },

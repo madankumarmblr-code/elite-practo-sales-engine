@@ -202,6 +202,7 @@ export const api = {
   toolkitRoiPractices: (params) => get('/toolkit/roi-practices', params),
   toolkitRoiOverall: (params) => get('/toolkit/roi-overall', params),
   toolkitSlotHistory: (params) => get('/toolkit/slot-history', params),
+  toolkitReachAlerts: (params) => get('/toolkit/reach-alerts', params),
 
   // ── System ─────────────────────────────────────────────────────────────────
   getSystemEvents: (params) => get('/system/events', params),

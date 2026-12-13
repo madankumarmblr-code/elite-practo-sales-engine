@@ -73,4 +73,21 @@ export function registerToolkitRoutes(app) {
       res.status(500).json({ error: err.message });
     }
   });
+
+  app.get('/api/toolkit/reach-alerts', authRequired, requirePermission('leads:read'), async (req, res) => {
+    try {
+      const { city, zone, keyword, position, upcomingDays, limit } = req.query;
+      const result = await reachToolkitService.getReachAlerts({
+        city,
+        zone,
+        keyword,
+        position,
+        upcomingDays,
+        limit,
+      });
+      res.json(result);
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  });
 }

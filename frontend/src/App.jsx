@@ -11,6 +11,7 @@ import AutopilotPage from './pages/AutopilotPage.jsx';
 import ProposalSuitePage from './pages/ProposalSuitePage.jsx';
 import CustomProposalStudioPage from './pages/CustomProposalStudioPage.jsx';
 import ReachInventoryPage from './pages/ReachInventoryPage.jsx';
+import ReachAlertsPage from './pages/ReachAlertsPage.jsx';
 import OrderWiseStatusPage from './pages/OrderWiseStatusPage.jsx';
 import RoiOverallPage from './pages/RoiOverallPage.jsx';
 import SlotHistoryCheckPage from './pages/SlotHistoryCheckPage.jsx';
@@ -41,6 +42,7 @@ const NAV = [
   { id: 'proposals', iconName: 'file-text', label: 'Proposal Suite' },
   { id: 'custom-proposals', iconName: 'tag', label: 'Custom Proposal Studio' },
   { id: 'inventory', iconName: 'layers', label: 'Reach Inventory' },
+  { id: 'reach-alerts', iconName: 'alert-triangle', label: 'Reach Slot Alerts' },
   { id: 'order-status', iconName: 'check-circle', label: 'Order Wise Status' },
   { id: 'roi-overall', iconName: 'analytics', label: 'ROI Overall' },
   { id: 'slot-history', iconName: 'map-pin', label: 'Slot History Check' },
@@ -215,6 +217,8 @@ export default function App() {
     setShowLoginScreen(true);
   }, []);
 
+  const openAssistant = useCallback(() => setAssistantOpen(true), []);
+
   if (!authChecked) {
     return (
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '100vh', flexDirection: 'column', gap: 16 }}>
@@ -229,8 +233,6 @@ export default function App() {
     return <LoginPage onLogin={handleLogin} />;
   }
 
-  const openAssistant = useCallback(() => setAssistantOpen(true), []);
-
   const PAGE_MAP = {
     dashboard: <DashboardPage onOpenAssistant={openAssistant} />,
     scraper: <LeadScraperPage />,
@@ -240,6 +242,7 @@ export default function App() {
     proposals: <ProposalSuitePage />,
     'custom-proposals': <CustomProposalStudioPage onOpenAssistant={openAssistant} />,
     inventory: <ReachInventoryPage />,
+    'reach-alerts': <ReachAlertsPage onOpenAssistant={openAssistant} onNavigate={setActivePage} />,
     'order-status': <OrderWiseStatusPage onOpenAssistant={openAssistant} />,
     'roi-overall': <RoiOverallPage onOpenAssistant={openAssistant} />,
     'slot-history': <SlotHistoryCheckPage onOpenAssistant={openAssistant} />,

@@ -2,6 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { getDataDir } from '../config.js';
 import { logEvent } from './logger.js';
+import { reachInventoryService } from './reachInventoryService.js';
 
 export const TOOLKIT_SHEET_ID =
   process.env.REACH_TOOLKIT_SHEET_ID || '1u00NPu2fte0gXeipSSm1e1cnE5R_wrpJVGjeZHRz81s';
@@ -790,6 +791,266 @@ class ReachToolkitService {
       scorecardHistory: matchingHistory.slice(0, 100),
       totalMatchingHistory: matchingHistory.length,
       packageQuote,
+    };
+  }
+
+  // ── 4. Reach Slot Alerts (Upcoming Expiring, Recently Opened, Recent Inventory) ─
+  async getReachAlerts({ city = '', zone = '', keyword = '', position = '', upcomingDays = 45, limit = 120 } = {}) {
+    const [ordersData, utilRows] = await Promise.all([
+      this.loadAllLiveRef(),
+      this.loadSlotUtilization(),
+    ]);
+    reachInventoryService.ensureLoaded();
+
+    const ct = String(city || '').trim().toLowerCase();
+    const zn = String(zone || '').trim().toLowerCase();
+    const kw = String(keyword || '').trim().toLowerCase();
+    const pos = String(position || '').trim();
+    const maxDays = Math.min(Math.max(Number(upcomingDays) || 45, 1), 120);
+    const maxRows = Math.min(Math.max(Number(limit) || 120, 10), 250);
+
+    // Index slotUtilization for quick enrichment by city+zone+keyword+position
+    const utilMap = new Map();
+    for (const u of utilRows) {
+      const k = `${u.city.toLowerCase()}::${u.zone.toLowerCase()}::${u.keyword.toLowerCase()}::${u.position}`;
+      utilMap.set(k, u);
+    }
+
+    const matchesFilter = (cVal, zVal, kVal, pVal) => {
+      if (ct && String(cVal || '').toLowerCase() !== ct) return false;
+      if (zn && !String(zVal || '').toLowerCase().includes(zn)) return false;
+      if (kw && !String(kVal || '').toLowerCase().includes(kw)) return false;
+      if (pos && String(pVal || '').trim() !== pos) return false;
+      return true;
+    };
+
+    const allOrders = ordersData.rows || [];
+
+    // 1) Upcoming Slots Opening Soon (LIVE orders expiring in 0..maxDays)
+    const upcoming = allOrders
+      .filter((r) => {
+        const orderCity = r.reachCity || r.city;
+        if (String(r.status || '').toUpperCase() !== 'LIVE') return false;
+        if (r.daysLeft < 0 || r.daysLeft > maxDays) return false;
+        return matchesFilter(orderCity, r.zone, r.keyword, r.position);
+      })
+      .sort((a, b) => a.daysLeft - b.daysLeft)
+      .slice(0, maxRows)
+      .map((r) => {
+        const c = r.reachCity || r.city;
+        const util = utilMap.get(`${c.toLowerCase()}::${r.zone.toLowerCase()}::${r.keyword.toLowerCase()}::${r.position}`);
+        return {
+          id: `up_${r.campaignId || r.practiceId}_${r.slotIdentifier || r.zone}`,
+          campaignId: r.campaignId,
+          practiceId: r.practiceId,
+          practiceName: r.practiceName,
+          city: c,
+          zone: r.zone,
+          keyword: r.keyword,
+          position: r.position,
+          daysLeft: r.daysLeft,
+          endDate: r.endDate,
+          status: r.status,
+          costPerMonth: r.costPerMonth,
+          totalSlots: util?.totalSlots ?? 1,
+          availableSlots: util?.availableSlots ?? 0,
+          avgMonthlyImpressions: util?.avgMonthlyImpressions ?? 0,
+          utilizationPct: util?.utilizationPct ?? 0,
+          price3M: util?.price3M ?? 0,
+          price6M: util?.price6M ?? 0,
+          urgencyTier: r.daysLeft <= 7 ? 'critical' : r.daysLeft <= 15 ? 'high' : 'watch',
+        };
+      });
+
+    // 2) Recently Opened Slots (recently expired orders + open high-demand inventory)
+    const nowMs = Date.now();
+    const expiredRecently = allOrders
+      .map((r) => {
+        const endMs = r.endDate ? Date.parse(r.endDate) : NaN;
+        const daysSince = Number.isFinite(endMs)
+          ? Math.max(0, Math.floor((nowMs - endMs) / 86400000))
+          : (r.daysLeft < 0 ? Math.abs(r.daysLeft) : 999);
+        return { ...r, daysSince };
+      })
+      .filter((r) => {
+        const orderCity = r.reachCity || r.city;
+        const isExpired = String(r.status || '').toUpperCase() === 'EXPIRED' || r.daysLeft < 0;
+        if (!isExpired || r.daysSince > 60) return false;
+        return matchesFilter(orderCity, r.zone, r.keyword, r.position);
+      })
+      .sort((a, b) => a.daysSince - b.daysSince);
+
+    const recentlyOpened = [];
+    const seenOpened = new Set();
+
+    for (const r of expiredRecently) {
+      const c = r.reachCity || r.city;
+      const key = `${c.toLowerCase()}::${r.zone.toLowerCase()}::${r.keyword.toLowerCase()}::${r.position}`;
+      if (seenOpened.has(key)) continue;
+      const util = utilMap.get(key);
+      if (!util || util.availableSlots <= 0) continue;
+      seenOpened.add(key);
+      recentlyOpened.push({
+        id: `open_exp_${r.campaignId || r.zone}_${recentlyOpened.length}`,
+        source: 'recently_expired_order',
+        city: c,
+        zone: r.zone,
+        keyword: r.keyword,
+        position: r.position,
+        previousPractice: r.practiceName,
+        endedDate: r.endDate,
+        daysSinceEnded: r.daysSince,
+        availableSlots: util.availableSlots,
+        totalSlots: util.totalSlots,
+        avgMonthlyImpressions: util.avgMonthlyImpressions ?? 0,
+        utilizationPct: util.utilizationPct ?? 0,
+        price3M: util.price3M ?? 0,
+        price6M: util.price6M ?? 0,
+      });
+      if (recentlyOpened.length >= 40) break;
+    }
+
+    // Supplement Recently Opened with available high-impressions slots from Slot Utilization & Catalog
+    const openUtil = utilRows
+      .filter((u) => u.availableSlots > 0 && matchesFilter(u.city, u.zone, u.keyword, u.position))
+      .sort((a, b) => b.avgMonthlyImpressions - a.avgMonthlyImpressions);
+
+    for (const u of openUtil) {
+      const key = `${u.city.toLowerCase()}::${u.zone.toLowerCase()}::${u.keyword.toLowerCase()}::${u.position}`;
+      if (seenOpened.has(key)) continue;
+      seenOpened.add(key);
+      recentlyOpened.push({
+        id: `open_util_${key}`,
+        source: 'live_open_slot',
+        city: u.city,
+        zone: u.zone,
+        keyword: u.keyword,
+        position: u.position,
+        previousPractice: 'Open Spotlight Pool',
+        endedDate: '',
+        daysSinceEnded: null,
+        availableSlots: u.availableSlots,
+        totalSlots: u.totalSlots,
+        avgMonthlyImpressions: u.avgMonthlyImpressions,
+        utilizationPct: u.utilizationPct,
+        price3M: u.price3M,
+        price6M: u.price6M,
+      });
+      if (recentlyOpened.length >= maxRows) break;
+    }
+
+    if (recentlyOpened.length < 25) {
+      const catOpen = reachInventoryService.getNewlyOpenedSlots({
+        city,
+        zone,
+        speciality: keyword,
+        limit: 40,
+      }).filter((r) => !pos || String(r.position) === pos);
+
+      for (const cItem of catOpen) {
+        const key = `${cItem.city.toLowerCase()}::${cItem.zone.toLowerCase()}::${cItem.speciality.toLowerCase()}::${cItem.position}`;
+        if (seenOpened.has(key)) continue;
+        seenOpened.add(key);
+        recentlyOpened.push({
+          id: cItem.slotId || `open_cat_${recentlyOpened.length}`,
+          source: 'master_inventory',
+          city: cItem.city,
+          zone: cItem.zone,
+          keyword: cItem.speciality,
+          position: cItem.position,
+          previousPractice: cItem.openedAtLabel || 'Newly Unlocked',
+          endedDate: '',
+          daysSinceEnded: null,
+          availableSlots: cItem.availableSlots,
+          totalSlots: cItem.totalSlots,
+          avgMonthlyImpressions: cItem.monthlySearchVolume || 0,
+          utilizationPct: cItem.totalSlots > 0 ? Math.round(((cItem.totalSlots - cItem.availableSlots) / cItem.totalSlots) * 100) : 0,
+          price3M: cItem.price3M,
+          price6M: cItem.price6M,
+        });
+        if (recentlyOpened.length >= maxRows) break;
+      }
+    }
+
+    // 3) Recent Slot Inventories (live utilization + master catalog incl. CityInventory)
+    const recentInventory = [];
+    const seenInv = new Set();
+
+    for (const u of utilRows) {
+      if (!matchesFilter(u.city, u.zone, u.keyword, u.position)) continue;
+      const key = `${u.city.toLowerCase()}::${u.zone.toLowerCase()}::${u.keyword.toLowerCase()}::${u.position}`;
+      seenInv.add(key);
+      recentInventory.push({
+        id: `inv_u_${key}`,
+        city: u.city,
+        zone: u.zone,
+        zoneType: u.zoneType || (u.zone.toLowerCase().includes('cityinventory') ? 'CityInventory' : 'Zone'),
+        keyword: u.keyword,
+        position: u.position,
+        totalSlots: u.totalSlots,
+        soldSlots: u.soldSlots,
+        availableSlots: u.availableSlots,
+        avgMonthlyImpressions: u.avgMonthlyImpressions,
+        utilizationPct: u.utilizationPct,
+        price3M: u.price3M,
+        price6M: u.price6M,
+        source: 'toolkit_live_sheet',
+      });
+      if (recentInventory.length >= maxRows) break;
+    }
+
+    if (recentInventory.length < maxRows) {
+      const catRecords = reachInventoryService.searchInventory({
+        city,
+        zone,
+        speciality: keyword,
+        position,
+        limit: maxRows,
+      });
+      for (const r of catRecords) {
+        const key = `${r.city.toLowerCase()}::${r.zone.toLowerCase()}::${r.speciality.toLowerCase()}::${r.position}`;
+        if (seenInv.has(key)) continue;
+        seenInv.add(key);
+        const sold = Math.max(0, r.totalSlots - r.availableSlots);
+        recentInventory.push({
+          id: `inv_c_${key}`,
+          city: r.city,
+          zone: r.zone,
+          zoneType: r.zone.toLowerCase().endsWith('-cityinventory') ? 'CityInventory' : 'Zone',
+          keyword: r.speciality,
+          position: r.position,
+          totalSlots: r.totalSlots,
+          soldSlots: sold,
+          availableSlots: r.availableSlots,
+          avgMonthlyImpressions: 0,
+          utilizationPct: r.totalSlots > 0 ? Math.round((sold / r.totalSlots) * 100) : 0,
+          price3M: r.price3M,
+          price6M: r.price6M,
+          source: 'master_inventory',
+        });
+        if (recentInventory.length >= maxRows) break;
+      }
+    }
+
+    // Build filter dropdowns from both datasets
+    const citiesSet = new Set(reachInventoryService.getCities());
+    for (const u of utilRows) if (u.city) citiesSet.add(u.city);
+
+    return {
+      summary: {
+        upcomingCount: upcoming.length,
+        critical7dCount: upcoming.filter((u) => u.daysLeft <= 7).length,
+        recentlyOpenedCount: recentlyOpened.length,
+        recentInventoryCount: recentInventory.length,
+        availableInSnapshot: recentInventory.filter((i) => i.availableSlots > 0).length,
+        soldOutInSnapshot: recentInventory.filter((i) => i.availableSlots === 0).length,
+      },
+      filters: {
+        cities: Array.from(citiesSet).sort((a, b) => a.localeCompare(b)),
+      },
+      upcoming,
+      recentlyOpened,
+      recentInventory,
     };
   }
 }

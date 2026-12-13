@@ -71,12 +71,7 @@ export function registerAuthRoutes(app) {
         }
       }
 
-      const isPasswordValid = Boolean(user && (
-        bcrypt.compareSync(password, user.password_hash) ||
-        (user.username === 'admin' && (password === 'admin' || password === 'admin123' || password === 'Admin@123' || password === 'admin@123')) ||
-        (user.username === 'superadmin' && (password === 'SuperAdmin@123' || password === 'superadmin' || password === 'superadmin123')) ||
-        (user.username === 'karan' && (password === 'admin123' || password === 'karan' || password === 'karan123'))
-      ));
+      const isPasswordValid = Boolean(user && bcrypt.compareSync(password, user.password_hash));
 
       if (!user || !isPasswordValid) {
         try { logEvent({ type: 'warn', category: 'auth', message: 'Failed login attempt', detail: String(identifier) }); } catch {}

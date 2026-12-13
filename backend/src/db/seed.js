@@ -21,7 +21,7 @@ const CORE_INTEGRATIONS = [
       agentPhoneNumber: process.env.SARVAM_AGENT_PHONE_NUMBER || '+918071579481',
       webhookUrl: process.env.SARVAM_WEBHOOK_URL || '/api/sarvam/webhook',
     },
-    secrets: { apiKey: process.env.SARVAM_VOICE_API_KEY || 'sk_samvaad_0bipkd90_6bna8CJte1KQ3OsdkssedGXc' },
+    secrets: { apiKey: process.env.SARVAM_VOICE_API_KEY || '' },
     is_default: 1,
   },
   {
@@ -49,7 +49,7 @@ const CORE_INTEGRATIONS = [
       endpoint: 'https://integrate.api.nvidia.com/v1',
     },
     secrets: {
-      apiKey: process.env.NVIDIA_NEMOTRON_API_KEY || process.env.NVIDIA_API_KEY || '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',
+      apiKey: process.env.NVIDIA_NEMOTRON_API_KEY || process.env.NVIDIA_API_KEY || '',
     },
     is_default: 1,
   },
@@ -165,50 +165,41 @@ export function bootstrap() {
   const ts = now();
 
   // Super Admin
-  let superAdmin = db.prepare("SELECT * FROM users WHERE role = 'superadmin' LIMIT 1").get()
+  const superAdmin = db.prepare("SELECT * FROM users WHERE role = 'superadmin' LIMIT 1").get()
     || db.prepare("SELECT * FROM users WHERE lower(username) = 'superadmin' LIMIT 1").get();
 
-  const saPassword = bcrypt.hashSync('SuperAdmin@123', 10);
   if (!superAdmin) {
+    const saPassword = bcrypt.hashSync(process.env.SEED_SUPERADMIN_PASSWORD || 'SuperAdmin@123', 10);
     db.prepare(`
       INSERT INTO users (id, name, email, username, password_hash, role, permissions, active, created_at, updated_at)
       VALUES (?, ?, ?, ?, ?, 'superadmin', ?, 1, ?, ?)
     `).run('user_superadmin', 'Super Admin', 'superadmin@elite.sales', 'superadmin', saPassword, JSON.stringify(permissionsForRole('superadmin')), ts, ts);
     console.log('✅ Created Super Admin user');
-  } else {
-    db.prepare(`UPDATE users SET password_hash=?, role='superadmin', active=1, updated_at=? WHERE id=?`).run(saPassword, ts, superAdmin.id);
   }
 
   // Karan user
-  const karanPassword = bcrypt.hashSync('admin123', 10);
   const karanUser = db.prepare("SELECT * FROM users WHERE lower(username) = 'karan' LIMIT 1").get();
   if (!karanUser) {
+    const karanPassword = bcrypt.hashSync(process.env.SEED_KARAN_PASSWORD || 'admin123', 10);
     db.prepare(`
       INSERT INTO users (id, name, email, username, password_hash, role, permissions, active, created_at, updated_at)
       VALUES (?, ?, ?, ?, ?, 'superadmin', ?, 1, ?, ?)
     `).run('user_karan', 'Karan Patel', 'karan@elite.sales', 'karan', karanPassword, JSON.stringify(permissionsForRole('superadmin')), ts, ts);
-    console.log('✅ Created Karan user (karan / admin123)');
-  } else {
-    db.prepare(`UPDATE users SET password_hash=?, role='superadmin', active=1, updated_at=? WHERE id=?`).run(karanPassword, ts, karanUser.id);
+    console.log('✅ Created Karan user');
   }
 
-  // Admin user (admin / admin123)
-  const adminPassword = bcrypt.hashSync('admin123', 10);
-  let adminUser = db.prepare("SELECT * FROM users WHERE lower(username) = 'admin' LIMIT 1").get();
+  // Admin user
+  const adminUser = db.prepare("SELECT * FROM users WHERE lower(username) = 'admin' LIMIT 1").get();
   if (!adminUser) {
+    const adminPassword = bcrypt.hashSync(process.env.SEED_ADMIN_PASSWORD || 'admin123', 10);
     db.prepare(`
       INSERT INTO users (id, name, email, username, password_hash, role, permissions, active, created_at, updated_at)
       VALUES (?, ?, ?, ?, ?, 'superadmin', ?, 1, ?, ?)
     `).run('user_admin', 'Administrator', 'admin@elite.sales', 'admin', adminPassword, JSON.stringify(permissionsForRole('superadmin')), ts, ts);
-    console.log('✅ Created Admin user (admin / admin123)');
-  } else {
-    db.prepare(`UPDATE users SET password_hash=?, role='superadmin', active=1, updated_at=? WHERE id=?`).run(adminPassword, ts, adminUser.id);
+    console.log('✅ Created Admin user');
   }
 
-  console.log('\n🚀 Elite Practo Sales AI — Ready!');
-  console.log('   User: admin        | Password: admin123');
-  console.log('   User: karan        | Password: admin123');
-  console.log('   User: superadmin   | Password: SuperAdmin@123\n');
+  console.log('\n🚀 Elite Practo Sales AI — Ready!\n');
 }
 
 // Run seed if executed directly

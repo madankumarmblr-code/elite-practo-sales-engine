@@ -4,7 +4,7 @@
 import db from '../db/db.js';
 
 const NVIDIA_NIM_BASE = 'https://integrate.api.nvidia.com/v1';
-export const DEFAULT_NVIDIA_API_KEY = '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';
+export const DEFAULT_NVIDIA_API_KEY = process.env.NVIDIA_NEMOTRON_API_KEY || process.env.NVIDIA_API_KEY || '';
 export const DEFAULT_NVIDIA_MODEL = 'nvidia/nemotron-3-ultra-550b-a55b';
 
 const META_LLAMA_BASE = 'https://api.llama.com/v1';
@@ -137,6 +137,8 @@ export async function nemotronChat({ messages, model, maxTokens = 1024, temperat
   const creds = getNvidiaCredentials();
   const activeModel = model || creds.model || DEFAULT_NVIDIA_MODEL;
   const apiKey = creds.apiKey || DEFAULT_NVIDIA_API_KEY;
+
+  if (!apiKey) throw new Error('NVIDIA NIM API Key is not configured');
 
   const res = await fetch(`${NVIDIA_NIM_BASE}/chat/completions`, {
     method: 'POST',

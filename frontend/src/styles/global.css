@@ -16,11 +16,13 @@
   --accent-danger: #ef4444;
 
   /* Light Theme Canvas & Surfaces */
-  --bg-base: #f8fafc;
+  --bg-base: #f4f7fb;
   --bg-surface: #ffffff;
   --bg-card: #ffffff;
   --bg-card-hover: #f1f5f9;
   --bg-glass: rgba(255, 255, 255, 0.92);
+  --bg-dark: #0b1020;
+  --bg-dark-card: #141b30;
   --border: #e2e8f0;
   --border-light: #f1f5f9;
   --border-focus: #1456fd;
@@ -185,9 +187,10 @@ body {
 }
 
 .nav-item.active {
-  background: rgba(20, 86, 253, 0.08);
+  background: #eef4ff;
   color: var(--practo-blue);
-  font-weight: 600;
+  font-weight: 700;
+  box-shadow: inset 0 0 0 1px rgba(20, 86, 253, 0.28);
 }
 
 .nav-item .nav-icon { font-size: 18px; flex-shrink: 0; }
@@ -242,14 +245,14 @@ body {
 }
 
 .btn-primary {
-  background: var(--practo-blue);
+  background: var(--grad-brand);
   color: #ffffff;
-  box-shadow: 0 2px 8px rgba(20, 86, 253, 0.25);
+  box-shadow: 0 6px 16px -2px rgba(20, 86, 253, 0.28);
 }
 
 .btn-primary:hover {
-  background: var(--practo-blue-hover);
-  box-shadow: 0 4px 12px rgba(20, 86, 253, 0.35);
+  filter: brightness(1.05);
+  box-shadow: 0 10px 22px -2px rgba(20, 86, 253, 0.36);
   transform: translateY(-1px);
 }
 .btn-primary:active { transform: translateY(0); }
@@ -532,12 +535,19 @@ tr:hover td { background: #f8fafc; }
 @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
 .fade-in { animation: fadeIn 0.2s ease-out; }
 
-/* ── Google Antigravity Particle Vortex Login ─────────────────────────────── */
+.mono-metric {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Obsidian Split Glassmorphic Login ────────────────────────────────────── */
 .login-page-antigravity {
   position: relative;
   min-height: 100vh;
   width: 100%;
-  background: #ffffff;
+  background: radial-gradient(circle at 12% 10%, rgba(20, 86, 253, 0.22), transparent 42%),
+              radial-gradient(circle at 88% 88%, rgba(13, 148, 136, 0.18), transparent 44%),
+              #0b1020;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -550,21 +560,55 @@ tr:hover td { background: #f8fafc; }
   position: absolute;
   top: 0; left: 0; width: 100%; height: 100%;
   z-index: 0;
+  opacity: 0.72;
   pointer-events: none;
+}
+
+.login-split-card {
+  position: relative;
+  z-index: 10;
+  width: 100%;
+  max-width: 960px;
+  display: grid;
+  grid-template-columns: 440px 1fr;
+  background: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 24px;
+  overflow: hidden;
+  box-shadow: 0 28px 65px -16px rgba(2, 6, 23, 0.65);
+  animation: fadeIn 0.35s ease-out;
+}
+
+.login-hero-panel {
+  background: linear-gradient(145deg, #141b30 0%, #1e2238 100%);
+  padding: 42px 38px 36px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 24px;
+  color: #ffffff;
+}
+
+.login-form-panel {
+  background: #ffffff;
+  padding: 44px 44px 36px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
 }
 
 .login-glass-card {
   position: relative;
   z-index: 10;
   width: 100%;
-  max-width: 430px;
-  background: rgba(255, 255, 255, 0.88);
+  max-width: 440px;
+  background: rgba(255, 255, 255, 0.94);
   backdrop-filter: blur(24px);
   -webkit-backdrop-filter: blur(24px);
   border: 1px solid rgba(226, 232, 240, 0.85);
   border-radius: 24px;
   padding: 38px 36px 30px;
-  box-shadow: 0 25px 60px -15px rgba(15, 23, 42, 0.08), 0 0 0 1px rgba(255, 255, 255, 0.9) inset;
+  box-shadow: 0 25px 60px -15px rgba(15, 23, 42, 0.18);
   animation: fadeIn 0.35s ease-out;
   box-sizing: border-box;
 }
@@ -572,11 +616,12 @@ tr:hover td { background: #f8fafc; }
 .antigravity-login-btn {
   width: 100%;
   height: 48px;
-  background: #0f172a;
+  background: linear-gradient(135deg, #1456fd 0%, #0d9488 100%);
   color: #ffffff;
-  border-radius: 9999px;
+  border-radius: 12px;
   font-size: 14.5px;
-  font-weight: 600;
+  font-weight: 700;
+  font-family: var(--font-sans);
   border: none;
   cursor: pointer;
   display: inline-flex;
@@ -584,19 +629,19 @@ tr:hover td { background: #f8fafc; }
   justify-content: center;
   gap: 8px;
   transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.18);
+  box-shadow: 0 8px 20px -2px rgba(20, 86, 253, 0.32);
   letter-spacing: -0.01em;
 }
 
 .antigravity-login-btn:hover:not(:disabled) {
-  background: #1e293b;
+  filter: brightness(1.06);
   transform: translateY(-1.5px);
-  box-shadow: 0 8px 22px rgba(15, 23, 42, 0.24);
+  box-shadow: 0 12px 26px -2px rgba(20, 86, 253, 0.42);
 }
 
 .antigravity-login-btn:active:not(:disabled) {
   transform: translateY(0);
-  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.18);
+  box-shadow: 0 4px 12px rgba(20, 86, 253, 0.28);
 }
 
 .antigravity-login-btn:disabled {
@@ -607,6 +652,19 @@ tr:hover td { background: #f8fafc; }
 #login-user:focus, #login-pass:focus {
   border-color: #1456FD !important;
   box-shadow: 0 0 0 3px rgba(20, 86, 253, 0.12) !important;
+}
+
+@media (max-width: 860px) {
+  .login-split-card {
+    grid-template-columns: 1fr;
+    max-width: 480px;
+  }
+  .login-hero-panel {
+    padding: 28px 26px;
+  }
+  .login-form-panel {
+    padding: 32px 26px;
+  }
 }
 
 @media (max-width: 480px) {

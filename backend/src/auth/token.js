@@ -1,13 +1,21 @@
 import crypto from 'crypto';
 
 const SESSION_DAYS = 7;
+let devEphemeralSecret = null;
 
 function getSecret() {
-  return (
-    process.env.AUTH_TOKEN_SECRET ||
-    process.env.JWT_SECRET ||
-    'elite-practo-sales-ai-demo-secret-change-me'
-  );
+  const configured = process.env.AUTH_TOKEN_SECRET || process.env.JWT_SECRET;
+  if (configured && configured.trim()) {
+    return configured.trim();
+  }
+  const isProd = process.env.NODE_ENV === 'production' || process.env.VERCEL_ENV === 'production';
+  if (isProd) {
+    throw new Error('AUTH_TOKEN_SECRET (or JWT_SECRET) must be configured in production');
+  }
+  if (!devEphemeralSecret) {
+    devEphemeralSecret = crypto.randomBytes(32).toString('base64url');
+  }
+  return devEphemeralSecret;
 }
 
 function b64urlJson(value) {

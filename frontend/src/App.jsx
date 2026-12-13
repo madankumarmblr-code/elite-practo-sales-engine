@@ -233,7 +233,7 @@ export default function App() {
     audit: <AuditPage />,
   };
 
-  const currentNav = NAV.find((n) => n.id === activePage) || { label: 'Practo Sales Engine', icon: '⚡' };
+  const currentNav = NAV.find((n) => n.id === activePage) || { label: 'Practo Sales Engine', iconName: 'zap' };
 
   return (
     <div className="app-layout">
@@ -249,8 +249,10 @@ export default function App() {
         {/* Top Header Bar across all views */}
         <header
           style={{
-            height: 60,
-            background: '#FFFFFF',
+            height: 62,
+            background: 'rgba(255, 255, 255, 0.92)',
+            backdropFilter: 'blur(12px)',
+            WebkitBackdropFilter: 'blur(12px)',
             borderBottom: '1px solid #E2E8F0',
             display: 'flex',
             alignItems: 'center',
@@ -262,9 +264,22 @@ export default function App() {
           }}
         >
           {/* Left: Active Breadcrumb */}
-          <div className="flex items-center gap-2">
-            <span style={{ fontSize: 18 }}>{currentNav.icon}</span>
-            <span style={{ fontWeight: 700, fontSize: 15, color: '#0F172A' }}>
+          <div className="flex items-center gap-2.5">
+            <span
+              style={{
+                width: 32,
+                height: 32,
+                borderRadius: 9,
+                background: '#EEF4FF',
+                color: '#1456FD',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <EnterpriseIcon name={currentNav.iconName || 'zap'} size={16} />
+            </span>
+            <span style={{ fontWeight: 700, fontSize: 15, color: '#0F172A', letterSpacing: '-0.01em' }}>
               {currentNav.label}
             </span>
           </div>

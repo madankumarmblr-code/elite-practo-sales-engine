@@ -18,7 +18,11 @@ function publicLead(row) {
 export function registerLeadsRoutes(app) {
   // ── List leads ─────────────────────────────────────────────────────────────
   app.get('/api/leads', authRequired, requirePermission('leads:read'), (req, res) => {
-    const { stage, status, search, limit = 100, offset = 0, assignedTo, workflowStage, workflow_stage, productInterest, product_interest } = req.query;
+    const {
+      stage, status, search, limit = 100, offset = 0,
+      assignedTo, workflowStage, workflow_stage, productInterest, product_interest,
+      category, productLine, product_line, followUpStatus, orderId, sortBy = 'updated_at',
+    } = req.query;
     let query = 'SELECT * FROM leads WHERE 1=1';
     const params = [];
 
@@ -28,17 +32,38 @@ export function registerLeadsRoutes(app) {
     if (wf && wf !== 'all') { query += ' AND workflow_stage = ?'; params.push(wf); }
     const pi = productInterest || product_interest;
     if (pi) { query += ' AND product_interest = ?'; params.push(pi); }
-    if (assignedTo) { query += ' AND lower(assigned_to) = ?'; params.push(String(assignedTo).toLowerCase()); }
+    if (assignedTo && assignedTo !== 'all') { query += ' AND lower(assigned_to) = ?'; params.push(String(assignedTo).toLowerCase()); }
+    if (category && category !== 'all') { query += ' AND lower(category) = ?'; params.push(String(category).toLowerCase()); }
+    const pl = productLine || product_line;
+    if (pl) { query += ' AND lower(product_line) LIKE ?'; params.push(`%${String(pl).toLowerCase()}%`); }
+    if (orderId) { query += ' AND lower(order_id) LIKE ?'; params.push(`%${String(orderId).toLowerCase()}%`); }
+    if (followUpStatus === 'due') {
+      query += " AND follow_up_at != '' AND follow_up_at <= datetime('now')";
+    } else if (followUpStatus === 'today') {
+      query += " AND follow_up_at != '' AND date(follow_up_at) = date('now')";
+    } else if (followUpStatus === 'scheduled') {
+      query += " AND follow_up_at != ''";
+    }
     if (search) {
-      query += ' AND (name LIKE ? OR email LIKE ? OR phone LIKE ? OR company LIKE ? OR clinic_name LIKE ? OR doctor_name LIKE ? OR city LIKE ? OR locality LIKE ?)';
+      query += ' AND (name LIKE ? OR email LIKE ? OR phone LIKE ? OR company LIKE ? OR clinic_name LIKE ? OR doctor_name LIKE ? OR city LIKE ? OR locality LIKE ? OR category LIKE ? OR order_id LIKE ? OR assigned_to LIKE ?)';
       const t = `%${search}%`;
-      params.push(t, t, t, t, t, t, t, t);
+      params.push(t, t, t, t, t, t, t, t, t, t, t);
     }
 
     const countQuery = query.replace('SELECT *', 'SELECT COUNT(*) as total');
     const total = db.prepare(countQuery).get(...params)?.total || 0;
 
-    query += ' ORDER BY updated_at DESC LIMIT ? OFFSET ?';
+    const SORT_MAP = {
+      updated_at: 'updated_at DESC',
+      name: 'lower(name) ASC, updated_at DESC',
+      assigned_to: 'lower(assigned_to) ASC, lower(name) ASC',
+      order_id: 'lower(order_id) ASC, updated_at DESC',
+      follow_up_at: "CASE WHEN follow_up_at = '' THEN 1 ELSE 0 END ASC, follow_up_at ASC",
+      category: 'lower(category) ASC, lower(name) ASC',
+      stage: 'lower(stage) ASC, updated_at DESC',
+    };
+    const orderClause = SORT_MAP[sortBy] || SORT_MAP.updated_at;
+    query += ` ORDER BY ${orderClause} LIMIT ? OFFSET ?`;
     params.push(Number(limit), Number(offset));
 
     const leads = db.prepare(query).all(...params).map(publicLead);
@@ -145,6 +170,10 @@ export function registerLeadsRoutes(app) {
     const receptionPhone = b.reception_phone || b.receptionPhone || phone;
     const address = b.address || '';
     const nextAction = b.nextAction || b.next_action || '';
+    const category = b.category || 'General';
+    const productLine = b.productLine || b.product_line || '';
+    const followUpAt = b.followUpAt || b.follow_up_at || '';
+    const orderId = b.orderId || b.order_id || '';
 
     db.prepare(`
       INSERT INTO leads (
@@ -153,14 +182,14 @@ export function registerLeadsRoutes(app) {
         city, locality, speciality, on_practo, practo_rating, practo_reviews, practo_url,
         owner_name, owner_phone, owner_email, marketing_name, marketing_phone, marketing_email,
         reception_phone, product_interest, workflow_stage, clinic_name, doctor_name, address,
-        next_action, created_at, updated_at
+        next_action, category, product_line, follow_up_at, order_id, created_at, updated_at
       ) VALUES (
         ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
         ?, ?, ?, ?, ?, ?,
         ?, ?, ?, 0, 0, 0, '',
         ?, ?, ?, '', '', '',
         ?, ?, ?, ?, ?, ?,
-        ?, ?, ?
+        ?, ?, ?, ?, ?, ?, ?
       )
     `).run(
       id, name, email, phone, clinicName, title, source, stage, score, value,
@@ -168,7 +197,7 @@ export function registerLeadsRoutes(app) {
       city, locality, speciality,
       ownerName, ownerPhone, ownerEmail,
       receptionPhone, productInterest, workflowStage, clinicName, docName, address,
-      nextAction, ts, ts
+      nextAction, category, productLine, followUpAt, orderId, ts, ts
     );
 
     recordAuditLog({ req, action: 'lead.create', entityType: 'lead', entityId: id, details: `Created lead: ${name}`, newState: { name, email, phone, clinicName, source, stage, productInterest, workflowStage } });
@@ -190,7 +219,9 @@ export function registerLeadsRoutes(app) {
         assigned_to=?, notes=?, tags=?, temperature=?, preferred_channel=?, next_action=?,
         city=?, locality=?, speciality=?, product_interest=?, workflow_stage=?,
         owner_name=?, owner_phone=?, owner_email=?, reception_phone=?,
-        clinic_name=?, doctor_name=?, address=?, last_contacted_at=COALESCE(?, last_contacted_at),
+        clinic_name=?, doctor_name=?, address=?,
+        category=?, product_line=?, follow_up_at=?, order_id=?,
+        last_contacted_at=COALESCE(?, last_contacted_at),
         updated_at=?
       WHERE id=?
     `).run(
@@ -222,6 +253,10 @@ export function registerLeadsRoutes(app) {
       b.clinic_name ?? b.company ?? existing.clinic_name,
       b.doctor_name ?? b.name ?? existing.doctor_name,
       b.address ?? existing.address,
+      b.category ?? existing.category ?? 'General',
+      b.productLine ?? b.product_line ?? existing.product_line ?? '',
+      b.followUpAt ?? b.follow_up_at ?? existing.follow_up_at ?? '',
+      b.orderId ?? b.order_id ?? existing.order_id ?? '',
       b.last_contacted_at ?? b.lastContactedAt ?? null,
       ts, existing.id
     );
@@ -247,7 +282,7 @@ export function registerLeadsRoutes(app) {
 
   // ── Bulk import leads ──────────────────────────────────────────────────────
   app.post('/api/leads/bulk-import', authRequired, requirePermission('leads:write'), async (req, res) => {
-    const { leads = [], target = 'crm', pushToAutopilot = false, defaultProduct = 'prime' } = req.body || {};
+    const { leads = [], target = 'crm', pushToAutopilot = false, defaultProduct = 'prime', defaultAssignedTo = 'Unassigned', defaultCategory = 'General' } = req.body || {};
     if (!Array.isArray(leads) || !leads.length) return res.status(400).json({ error: 'leads array required' });
 
     const shouldPushAutopilot = pushToAutopilot === true || target === 'autopilot' || target === 'both';
@@ -258,10 +293,12 @@ export function registerLeadsRoutes(app) {
         status, assigned_to, notes, tags, temperature, preferred_channel,
         city, locality, speciality, product_interest, workflow_stage,
         clinic_name, doctor_name, owner_name, owner_phone, reception_phone,
+        category, product_line, follow_up_at, order_id, next_action,
         created_at, updated_at
       ) VALUES (
         ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
-        'open', 'Unassigned', ?, '[]', '', '',
+        'open', ?, ?, '[]', '', '',
+        ?, ?, ?, ?, ?,
         ?, ?, ?, ?, ?,
         ?, ?, ?, ?, ?,
         ?, ?
@@ -282,14 +319,21 @@ export function registerLeadsRoutes(app) {
         const speciality = lead.speciality || lead.title || 'General Physician';
         const productInterest = lead.product_interest || lead.productInterest || defaultProduct || 'prime';
         const workflowStage = shouldPushAutopilot ? 'autopilot' : (lead.workflow_stage || lead.workflowStage || 'manual');
+        const assignedTo = lead.assigned_to || lead.assignedTo || defaultAssignedTo || 'Unassigned';
+        const category = lead.category || defaultCategory || 'General';
+        const productLine = lead.product_line || lead.productLine || lead.lines || '';
+        const followUpAt = lead.follow_up_at || lead.followUpAt || '';
+        const orderId = lead.order_id || lead.orderId || '';
+        const nextAction = lead.next_action || lead.nextAction || lead.follows || '';
         const id = nanoid();
 
         insertStmt.run(
           id, leadName, lead.email || '', phone, clinicName, speciality,
           lead.source || 'import', lead.stage || 'new', Number(lead.score || 0), Number(lead.value || 0),
-          lead.notes || '',
+          assignedTo, lead.notes || '',
           city, locality, speciality, productInterest, workflowStage,
           clinicName, docName, docName, phone, phone,
+          category, productLine, followUpAt, orderId, nextAction,
           ts, ts
         );
         insertedLeads.push({
@@ -360,7 +404,7 @@ export function registerLeadsRoutes(app) {
 
   // ── Batch Actions (Push to Autopilot / Assign Manual / Stage Change) ───────
   app.post('/api/leads/batch-action', authRequired, requirePermission('leads:write'), async (req, res) => {
-    const { leadIds = [], action, product = 'prime', stage = 'contacted' } = req.body || {};
+    const { leadIds = [], action, product = 'prime', stage = 'contacted', assignedTo = 'Unassigned', category = 'General' } = req.body || {};
     if (!Array.isArray(leadIds) || leadIds.length === 0) {
       return res.status(400).json({ error: 'leadIds array required' });
     }
@@ -399,6 +443,12 @@ export function registerLeadsRoutes(app) {
     } else if (action === 'change_stage') {
       const stmt = db.prepare("UPDATE leads SET stage = ?, updated_at = ? WHERE id = ?");
       for (const id of leadIds) { stmt.run(stage, ts, id); processed++; }
+    } else if (action === 'assign_user') {
+      const stmt = db.prepare('UPDATE leads SET assigned_to = ?, updated_at = ? WHERE id = ?');
+      for (const id of leadIds) { stmt.run(String(assignedTo || 'Unassigned'), ts, id); processed++; }
+    } else if (action === 'set_category') {
+      const stmt = db.prepare('UPDATE leads SET category = ?, updated_at = ? WHERE id = ?');
+      for (const id of leadIds) { stmt.run(String(category || 'General'), ts, id); processed++; }
     } else if (action === 'delete') {
       const stmt = db.prepare('DELETE FROM leads WHERE id = ?');
       for (const id of leadIds) { stmt.run(id); processed++; }

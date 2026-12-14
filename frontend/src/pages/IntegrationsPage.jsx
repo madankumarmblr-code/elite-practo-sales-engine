@@ -424,6 +424,50 @@ export default function IntegrationsPage() {
                 </div>
               )}
 
+              {selected.provider === 'slack_alerts' && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                  <div>
+                    <label className="text-xs text-muted" style={{ textTransform: 'uppercase', display: 'block', marginBottom: 4 }}>Slack Incoming Webhook URL</label>
+                    <input className="input" type="password" value={editForm.secret_webhookUrl || ''} onChange={(e) => setEditForm((f) => ({ ...f, secret_webhookUrl: e.target.value }))} placeholder="https://hooks.slack.com/services/..." />
+                  </div>
+                  <div>
+                    <label className="text-xs text-muted" style={{ textTransform: 'uppercase', display: 'block', marginBottom: 4 }}>Slack Bot Token (Optional, for user DM / channel routing)</label>
+                    <input className="input" type="password" value={editForm.secret_botToken || ''} onChange={(e) => setEditForm((f) => ({ ...f, secret_botToken: e.target.value }))} placeholder="xoxb-..." />
+                  </div>
+                  <div>
+                    <label className="text-xs text-muted" style={{ textTransform: 'uppercase', display: 'block', marginBottom: 4 }}>Default Slack Channel</label>
+                    <input className="input" value={editForm.channelName || '#practo-sales-alerts'} onChange={(e) => setEditForm((f) => ({ ...f, channelName: e.target.value }))} />
+                  </div>
+                </div>
+              )}
+
+              {selected.provider === 'gmail_smtp' && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                  <div>
+                    <label className="text-xs text-muted" style={{ textTransform: 'uppercase', display: 'block', marginBottom: 4 }}>Gmail Address / SMTP User</label>
+                    <input className="input" type="email" value={editForm.user || ''} onChange={(e) => setEditForm((f) => ({ ...f, user: e.target.value }))} placeholder="you@gmail.com" />
+                  </div>
+                  <div>
+                    <label className="text-xs text-muted" style={{ textTransform: 'uppercase', display: 'block', marginBottom: 4 }}>Gmail App Password</label>
+                    <input className="input" type="password" value={editForm.secret_pass || ''} onChange={(e) => setEditForm((f) => ({ ...f, secret_pass: e.target.value }))} placeholder="16-char Google App Password" />
+                  </div>
+                  <div className="grid-2" style={{ gap: 10 }}>
+                    <div>
+                      <label className="text-xs text-muted" style={{ textTransform: 'uppercase', display: 'block', marginBottom: 4 }}>SMTP Host</label>
+                      <input className="input" value={editForm.host || 'smtp.gmail.com'} onChange={(e) => setEditForm((f) => ({ ...f, host: e.target.value }))} />
+                    </div>
+                    <div>
+                      <label className="text-xs text-muted" style={{ textTransform: 'uppercase', display: 'block', marginBottom: 4 }}>SMTP Port</label>
+                      <input className="input" type="number" value={editForm.port || 465} onChange={(e) => setEditForm((f) => ({ ...f, port: Number(e.target.value) }))} />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="text-xs text-muted" style={{ textTransform: 'uppercase', display: 'block', marginBottom: 4 }}>Or Google Apps Script Webhook URL (Optional)</label>
+                    <input className="input" value={editForm.appsScriptWebhookUrl || ''} onChange={(e) => setEditForm((f) => ({ ...f, appsScriptWebhookUrl: e.target.value }))} placeholder="https://script.google.com/macros/s/.../exec" />
+                  </div>
+                </div>
+              )}
+
               {error && <div className="alert alert-error mt-4">{error}</div>}
               <div className="flex gap-3 mt-4" style={{ justifyContent: 'flex-end' }}>
                 <button type="button" className="btn btn-ghost" onClick={() => setSelected(null)}>Cancel</button>

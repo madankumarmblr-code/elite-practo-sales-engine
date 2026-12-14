@@ -28,12 +28,15 @@ const UsersManagementPage = lazy(() => import('./pages/UsersManagementPage.jsx')
 const IntegrationsPage = lazy(() => import('./pages/IntegrationsPage.jsx'));
 const AuditPage = lazy(() => import('./pages/AuditPage.jsx'));
 const NemotronBrowserPage = lazy(() => import('./pages/NemotronBrowserPage.jsx'));
+const SheetsRemindersPage = lazy(() => import('./pages/SheetsRemindersPage.jsx'));
+const SuperAdminDevPage = lazy(() => import('./pages/SuperAdminDevPage.jsx'));
 
 const NAV = [
   { id: 'dashboard', iconName: 'bar-chart', label: 'Dashboard' },
   { id: null, label: 'DISCOVERY & CRM', section: true },
   { id: 'scraper', iconName: 'search', label: 'Lead Scraper' },
   { id: 'leads', iconName: 'users', label: 'CRM Leads' },
+  { id: 'sheets-reminders', iconName: 'layers', label: 'Sheets & Reminders Hub' },
   { id: 'nemotron-browser', iconName: 'globe', label: 'Nemotron Search & Browser' },
   { id: null, label: 'AUTOMATION & OUTREACH', section: true },
   { id: 'autopilot', iconName: 'zap', label: 'Autopilot AI' },
@@ -53,6 +56,7 @@ const NAV = [
   { id: 'users', iconName: 'award', label: 'Users & Permissions' },
   { id: 'integrations', iconName: 'sliders', label: 'API & Storage' },
   { id: 'audit', iconName: 'shield', label: 'Audit & Compliance' },
+  { id: 'superadmin-dev', iconName: 'zap', label: 'AI Fixer & Dev Studio', superAdminOnly: true },
 ];
 
 function SidebarContent({ user, activePage, setActivePage, onLogout, onShowLogin, pillLayoutId }) {
@@ -65,7 +69,7 @@ function SidebarContent({ user, activePage, setActivePage, onLogout, onShowLogin
 
       {/* Navigation */}
       <nav className="sidebar-nav">
-        {NAV.map((item, i) => {
+        {NAV.filter((item) => !item.superAdminOnly || user?.role === 'superadmin').map((item, i) => {
           if (item.section) {
             return (
               <div key={`section-${i}`} className="nav-section-label">
@@ -279,6 +283,7 @@ export default function App() {
     dashboard: <DashboardPage onOpenAssistant={openAssistant} />,
     scraper: <LeadScraperPage />,
     leads: <LeadsPage />,
+    'sheets-reminders': <SheetsRemindersPage onNavigate={setActivePage} />,
     'nemotron-browser': <NemotronBrowserPage />,
     autopilot: <AutopilotPage />,
     proposals: <ProposalSuitePage incomingSlot={pendingProposalSlot} onConsumeSlot={consumeProposalSlot} />,
@@ -312,6 +317,7 @@ export default function App() {
     users: <UsersManagementPage />,
     integrations: <IntegrationsPage />,
     audit: <AuditPage />,
+    ...(user?.role === 'superadmin' ? { 'superadmin-dev': <SuperAdminDevPage /> } : {}),
   };
 
   const currentNav = NAV.find((n) => n.id === activePage) || { label: 'Practo Sales Engine', iconName: 'zap' };

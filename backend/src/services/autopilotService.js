@@ -1069,6 +1069,20 @@ Practo Technologies Pvt Ltd`;
     const finalSubject = customSubject || item.email_subject || `Official Practo ${item.product.toUpperCase()} Partnership Proposal — ${item.clinic_name}`;
     const finalBody = customBody || item.email_body || `Dear Doctor,\n\nWe have approved and activated your Practo ${item.product.toUpperCase()} partnership proposal.`;
 
+    let emailDispatch = { mode: 'db_only', sent: false };
+    if (item.email) {
+      try {
+        const { getGmailCredentials, sendGmailAlert } = await import('./alertDispatcher.js');
+        const gmailCreds = getGmailCredentials();
+        if ((gmailCreds.user && gmailCreds.pass) || gmailCreds.appsScriptWebhookUrl) {
+          await sendGmailAlert({ to: item.email, subject: finalSubject, text: finalBody });
+          emailDispatch = { mode: 'gmail_smtp', sent: true, to: item.email };
+        }
+      } catch (mailErr) {
+        emailDispatch = { mode: 'gmail_error', sent: false, error: mailErr.message };
+      }
+    }
+
     db.prepare(`
       UPDATE autopilot_queue SET
         email_status = 'sent',

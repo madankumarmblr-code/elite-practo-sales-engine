@@ -32,6 +32,9 @@ function formatUser(u) {
     canExport: u.can_export === 1,
     canTriggerAutopilot: u.can_trigger_autopilot === 1,
     canApproveProposals: u.can_approve_proposals === 1,
+    slackUserId: u.slack_user_id || '',
+    whatsappNumber: u.whatsapp_number || u.phone || '',
+    gmailEmail: u.gmail_email || u.email || '',
     permissions: parsedPermissions,
     createdAt: u.created_at,
     updated_at: u.updated_at,
@@ -54,7 +57,7 @@ export function registerUsersRoutes(app) {
    * List all users with quotas, territory, and permissions
    */
   app.get('/api/users', authRequired, requirePermission('users:read', 'settings:read'), (req, res) => {
-    const rows = db.prepare('SELECT * FROM users ORDER BY created_at ASC').all();
+    const rows = db.prepare('SELECT * FROM users ORDER BY lower(name) ASC, created_at ASC').all();
     res.json(rows.map(formatUser));
   });
 
@@ -85,6 +88,9 @@ export function registerUsersRoutes(app) {
       canExport = true,
       canTriggerAutopilot = true,
       canApproveProposals = false,
+      slackUserId = '',
+      whatsappNumber = '',
+      gmailEmail = '',
       permissions = [],
     } = req.body || {};
 
@@ -112,8 +118,8 @@ export function registerUsersRoutes(app) {
       INSERT INTO users (
         id, name, email, username, password_hash, role, permissions, active,
         territory, monthly_quota, daily_call_limit, can_export, can_trigger_autopilot, can_approve_proposals,
-        status, phone, department, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, ?)
+        status, phone, department, slack_user_id, whatsapp_number, gmail_email, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, ?, ?, ?, ?)
     `).run(
       id,
       name.trim(),
@@ -130,6 +136,9 @@ export function registerUsersRoutes(app) {
       canApproveProposals ? 1 : 0,
       phone,
       department,
+      String(slackUserId || '').trim(),
+      String(whatsappNumber || phone || '').trim(),
+      String(gmailEmail || emailNorm).trim().toLowerCase(),
       ts,
       ts
     );
@@ -176,6 +185,9 @@ export function registerUsersRoutes(app) {
       canExport,
       canTriggerAutopilot,
       canApproveProposals,
+      slackUserId,
+      whatsappNumber,
+      gmailEmail,
       permissions,
       status,
       password,
@@ -215,6 +227,9 @@ export function registerUsersRoutes(app) {
     if (canExport !== undefined) { updates.push('can_export = ?'); params.push(canExport ? 1 : 0); }
     if (canTriggerAutopilot !== undefined) { updates.push('can_trigger_autopilot = ?'); params.push(canTriggerAutopilot ? 1 : 0); }
     if (canApproveProposals !== undefined) { updates.push('can_approve_proposals = ?'); params.push(canApproveProposals ? 1 : 0); }
+    if (slackUserId !== undefined) { updates.push('slack_user_id = ?'); params.push(String(slackUserId).trim()); }
+    if (whatsappNumber !== undefined) { updates.push('whatsapp_number = ?'); params.push(String(whatsappNumber).trim()); }
+    if (gmailEmail !== undefined) { updates.push('gmail_email = ?'); params.push(String(gmailEmail).trim().toLowerCase()); }
 
     if (permissions !== undefined) {
       updates.push('permissions = ?');

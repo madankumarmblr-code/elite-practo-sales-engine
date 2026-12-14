@@ -136,6 +136,16 @@ export function registerProposalRoutes(app) {
     })));
   });
 
+  app.get('/api/proposals/:id', authRequired, requirePermission('pitch:read', 'proposals:read'), (req, res) => {
+    const row = db.prepare('SELECT * FROM commercial_proposals WHERE id = ?').get(req.params.id);
+    if (!row) return res.status(404).json({ error: 'Proposal not found' });
+    res.json({
+      ...row,
+      prime_config: (() => { try { return JSON.parse(row.prime_config); } catch { return {}; } })(),
+      reach_campaigns: (() => { try { return JSON.parse(row.reach_campaigns); } catch { return []; } })(),
+    });
+  });
+
   app.patch('/api/proposals/:id/status', authRequired, requirePermission('pitch:write', 'proposals:approve'), async (req, res) => {
     const existing = db.prepare('SELECT id FROM commercial_proposals WHERE id = ?').get(req.params.id);
     if (!existing) return res.status(404).json({ error: 'Proposal not found' });

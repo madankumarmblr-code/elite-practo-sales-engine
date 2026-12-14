@@ -63,6 +63,26 @@ export default function ReachAlertsPage({ onOpenAssistant, onNavigate, onOpenCus
     }
   }
 
+  async function handleBroadcastAlert() {
+    const top = currentRows.slice(0, 5);
+    if (!top.length) return;
+    const summaryLines = top
+      .map((r, i) => `${i + 1}. ${r.practiceName || r.zone || r.city} (${r.city}${r.zone ? ` · ${r.zone}` : ''}) — ${r.keyword || r.speciality || ''} ${r.daysLeft != null ? `[${r.daysLeft}d left]` : ''}`)
+      .join('\n');
+    try {
+      const res = await api.sendAlert({
+        channels: ['in_app', 'slack'],
+        title: `🚨 Reach Slot Alert (${activeTab.toUpperCase()}): ${currentRows.length} slots`,
+        message: summaryLines,
+        link: 'reach-alerts',
+      });
+      const status = Object.entries(res.results || {}).map(([k, v]) => `${k}: ${v.ok ? 'sent' : v.error}`).join(' · ');
+      setNotice({ type: 'success', text: `Reach alert dispatched (${status}). Open Sheets & Reminders Hub for WhatsApp/Gmail alerts.` });
+    } catch (err) {
+      setNotice({ type: 'error', text: err.message });
+    }
+  }
+
   function exportCsv(rows, filename) {
     if (!rows || !rows.length) return;
     const keys = Object.keys(rows[0]);
@@ -112,6 +132,14 @@ export default function ReachAlertsPage({ onOpenAssistant, onNavigate, onOpenCus
         </div>
 
         <div className="flex items-center gap-2">
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            disabled={currentRows.length === 0}
+            onClick={handleBroadcastAlert}
+          >
+            📣 Send Slack / In-App Alert
+          </button>
           <button
             type="button"
             className="btn btn-secondary btn-sm"

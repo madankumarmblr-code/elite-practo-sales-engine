@@ -14,6 +14,8 @@ import { registerAutopilotRoutes } from './routes/autopilot.js';
 import { registerUsersRoutes } from './routes/users.js';
 import { registerStatusRoutes } from './routes/status.js';
 import { registerVoiceAgentRoutes } from './routes/voiceAgent.js';
+import { registerSheetsAndRemindersRoutes } from './routes/sheetsAndReminders.js';
+import { registerDevFixerRoutes } from './routes/devFixer.js';
 
 const corsOptions = {
   origin: config.corsOrigin === '*' ? true : config.corsOrigin.split(',').map((o) => o.trim()),
@@ -49,6 +51,8 @@ export function createApp() {
   registerUsersRoutes(app);
   registerStatusRoutes(app);
   registerVoiceAgentRoutes(app);
+  registerSheetsAndRemindersRoutes(app);
+  registerDevFixerRoutes(app);
 
   // ── 404 for unknown /api/* routes ─────────────────────────────────────────
   app.use('/api/*', (_req, res) => {

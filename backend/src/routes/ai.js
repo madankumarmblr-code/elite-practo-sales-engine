@@ -7,9 +7,9 @@ import { logEvent } from '../services/logger.js';
 function getWorkspaceSnapshot() {
   try {
     const totalLeads = db.prepare('SELECT COUNT(*) as c FROM leads').get()?.c ?? 0;
-    const wonLeads = db.prepare("SELECT COUNT(*) as c FROM leads WHERE stage = 'won' OR status = 'won'").get()?.c ?? 0;
+    const wonLeads = db.prepare("SELECT COUNT(*) as c FROM leads WHERE stage IN ('won', 'closed_won') OR status = 'won'").get()?.c ?? 0;
     const queueCount = db.prepare('SELECT COUNT(*) as c FROM autopilot_queue').get()?.c ?? 0;
-    const callsCount = db.prepare('SELECT COUNT(*) as c FROM voice_calls').get()?.c ?? 0;
+    const callsCount = db.prepare('SELECT COUNT(*) as c FROM call_logs').get()?.c ?? 0;
     const proposalsCount = db.prepare('SELECT COUNT(*) as c FROM commercial_proposals').get()?.c ?? 0;
     const topLeads = db
       .prepare('SELECT name, company, city, locality, speciality, stage, product_interest, score FROM leads ORDER BY updated_at DESC LIMIT 8')

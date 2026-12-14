@@ -119,7 +119,7 @@ export default function VoiceCallsPage() {
             city: first.city || 'Bangalore',
             locality: first.locality || '',
             speciality: first.speciality || 'General Physician',
-            product: first.product || 'prime',
+            product: first.product_interest || first.product || 'prime',
           }));
         }
       })
@@ -1289,7 +1289,7 @@ export default function VoiceCallsPage() {
                           city: p.city || 'Bangalore',
                           locality: p.locality || '',
                           speciality: p.speciality || 'General Physician',
-                          product: p.product || 'prime',
+                          product: p.product_interest || p.product || 'prime',
                         }));
                       }}
                     >

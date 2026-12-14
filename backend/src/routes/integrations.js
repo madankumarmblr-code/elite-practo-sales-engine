@@ -166,6 +166,45 @@ export function registerIntegrationsRoutes(app) {
         }
         return res.status(400).json({ success: false, message: `Google Maps HTTP error ${gRes.status}` });
       }
+      if (provider === 'google_sheets') {
+        const row = db.prepare("SELECT config FROM api_integrations WHERE provider = 'google_sheets'").get();
+        let csvUrl = process.env.SHEET_CSV_URL || '';
+        try {
+          if (row) {
+            const c = JSON.parse(row.config || '{}');
+            if (c.csvUrl) csvUrl = c.csvUrl;
+          }
+        } catch {}
+        if (!csvUrl) return res.status(400).json({ success: false, message: 'Google Sheet CSV URL is not configured' });
+        const { testGoogleSheetCsvUrl } = await import('../services/userSheetsService.js');
+        const check = await testGoogleSheetCsvUrl(csvUrl);
+        return res.json({ success: true, message: `Google Sheet verified (${check.rowCount} rows, ${check.headers.length} columns)` });
+      }
+      if (provider === 'slack_alerts') {
+        const { getSlackCredentials, sendSlackAlert } = await import('../services/alertDispatcher.js');
+        const creds = getSlackCredentials();
+        if (!creds.webhookUrl && !creds.botToken) {
+          return res.status(400).json({ success: false, message: 'Slack Webhook URL or Bot Token is not configured' });
+        }
+        const resSlack = await sendSlackAlert({
+          title: '⚡ Practo Sales AI — Slack Integration Verified',
+          message: `Test alert from API & Storage (${creds.channelName}).`,
+        });
+        return res.json({ success: true, message: `Slack connected via ${resSlack.mode} (${resSlack.channel})` });
+      }
+      if (provider === 'gmail_smtp') {
+        const { getGmailCredentials } = await import('../services/alertDispatcher.js');
+        const creds = getGmailCredentials();
+        if (!(creds.user && creds.pass) && !creds.appsScriptWebhookUrl) {
+          return res.status(400).json({ success: false, message: 'Gmail user + App Password (or Apps Script Webhook) is not configured' });
+        }
+        return res.json({
+          success: true,
+          message: creds.appsScriptWebhookUrl
+            ? 'Gmail Apps Script Webhook configured and ready'
+            : `Gmail SMTP (${creds.user} @ ${creds.host}:${creds.port}) configured and ready`,
+        });
+      }
       res.json({ success: true, message: `${provider} verified ready` });
     } catch (err) {
       res.status(500).json({ success: false, message: err.message });
@@ -248,7 +287,7 @@ export function registerIntegrationsRoutes(app) {
   app.get('/api/dashboard/stats', authRequired, requirePermission('dashboard:read'), (_req, res) => {
     const totalLeads = db.prepare('SELECT COUNT(*) as c FROM leads').get().c;
     const leadsThisMonth = db.prepare("SELECT COUNT(*) as c FROM leads WHERE created_at >= date('now', 'start of month')").get().c;
-    const wonLeads = db.prepare("SELECT COUNT(*) as c FROM leads WHERE stage = 'won'").get().c;
+    const wonLeads = db.prepare("SELECT COUNT(*) as c FROM leads WHERE stage IN ('won', 'closed_won') OR status = 'won'").get().c;
     const totalCalls = db.prepare('SELECT COUNT(*) as c FROM call_logs').get().c;
     const totalMessages = db.prepare("SELECT COUNT(*) as c FROM outreach_messages WHERE channel = 'whatsapp'").get().c;
     const byStage = db.prepare('SELECT stage, COUNT(*) as count FROM leads GROUP BY stage').all();

@@ -23,14 +23,23 @@ export async function getStorageStatus() {
   // Count records across core enterprise tables
   const tables = [
     'users',
-    'roles',
     'leads',
     'scraped_clinics',
     'autopilot_queue',
     'commercial_proposals',
+    'custom_proposals',
     'call_logs',
+    'outreach_messages',
     'activities',
+    'notifications',
+    'audit_logs',
     'api_integrations',
+    'app_settings',
+    'pipeline_stages',
+    'compliance_consents',
+    'user_google_sheets',
+    'user_reminders',
+    'dev_fixer_runs',
   ];
 
   const counts = {};
@@ -141,14 +150,23 @@ export async function testStorageConnection({ provider, token, databaseUrl }) {
 export function exportDatabaseSnapshot() {
   const tables = [
     'users',
-    'roles',
     'leads',
     'scraped_clinics',
     'autopilot_queue',
     'commercial_proposals',
+    'custom_proposals',
     'call_logs',
+    'outreach_messages',
     'activities',
+    'notifications',
+    'audit_logs',
     'api_integrations',
+    'app_settings',
+    'pipeline_stages',
+    'compliance_consents',
+    'user_google_sheets',
+    'user_reminders',
+    'dev_fixer_runs',
   ];
 
   const exportData = {

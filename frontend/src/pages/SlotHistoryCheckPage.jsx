@@ -13,6 +13,7 @@ export default function SlotHistoryCheckPage({ onOpenAssistant }) {
   const [keyword, setKeyword] = useState('General Dermatology');
   const [position, setPosition] = useState('1');
   const [data, setData] = useState(null);
+  const [historyScope, setHistoryScope] = useState('last15'); // 'last15' | 'all'
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
   const [error, setError] = useState('');
@@ -55,8 +56,11 @@ export default function SlotHistoryCheckPage({ onOpenAssistant }) {
   const filters = data?.filters || {};
   const localities = data?.localitiesCovered || [];
   const slotDetails = data?.slotDetails || [];
-  const history = data?.scorecardHistory || [];
+  const recentHistory = data?.recentHistory || [];
+  const allHistory = data?.scorecardHistory || [];
+  const history = historyScope === 'last15' && recentHistory.length > 0 ? recentHistory : allHistory;
   const quote = data?.packageQuote;
+  const lastSold = data?.lastSoldSummary;
 
   return (
     <div className="fade-in">
@@ -227,26 +231,63 @@ export default function SlotHistoryCheckPage({ onOpenAssistant }) {
               {quote ? (
                 <div className="grid-2" style={{ gap: 12 }}>
                   <div style={{ padding: 14, borderRadius: 12, background: 'rgba(255,255,255,0.06)' }}>
-                    <div className="text-xs" style={{ color: '#94A3B8' }}>Regular 3-Month Rate</div>
+                    <div className="text-xs" style={{ color: '#94A3B8' }}>Sheet 3-Month Rate</div>
                     <div className="mono-metric" style={{ fontSize: 22, fontWeight: 800, color: '#FFFFFF', marginTop: 4 }}>
-                      {formatInr(quote.price3M)}
+                      {formatInr(quote.price3MPerMonth || Math.round(quote.price3M / 3))}<span style={{ fontSize: 12, fontWeight: 600, color: '#94A3B8' }}>/mo</span>
                     </div>
                     <div className="mono-metric text-xs" style={{ color: '#10B981', marginTop: 2 }}>
-                      +8% Markup: {formatInr(quote.price3MWithTax)}
+                      Total: {formatInr(quote.price3M)} · +8%: {formatInr(quote.price3MPerMonthWithTax || Math.round((quote.price3M * 1.08) / 3))}/mo
                     </div>
                   </div>
                   <div style={{ padding: 14, borderRadius: 12, background: 'rgba(255,255,255,0.06)' }}>
-                    <div className="text-xs" style={{ color: '#94A3B8' }}>Regular 6-Month Rate</div>
+                    <div className="text-xs" style={{ color: '#94A3B8' }}>Sheet 6-Month Rate</div>
                     <div className="mono-metric" style={{ fontSize: 22, fontWeight: 800, color: '#FFFFFF', marginTop: 4 }}>
-                      {formatInr(quote.price6M)}
+                      {formatInr(quote.price6MPerMonth || Math.round(quote.price6M / 6))}<span style={{ fontSize: 12, fontWeight: 600, color: '#94A3B8' }}>/mo</span>
                     </div>
                     <div className="mono-metric text-xs" style={{ color: '#14B8A6', marginTop: 2 }}>
-                      +8% Markup: {formatInr(quote.price6MWithTax)}
+                      Total: {formatInr(quote.price6M)} · +8%: {formatInr(quote.price6MPerMonthWithTax || Math.round((quote.price6M * 1.08) / 6))}/mo
                     </div>
                   </div>
                 </div>
               ) : (
                 <p className="text-sm" style={{ color: '#94A3B8' }}>No slot pricing found for this filter combination.</p>
+              )}
+
+              {/* Side-by-Side: Last Sold Monthly Price & Duration vs Sheet Monthly Price */}
+              {lastSold && (
+                <div style={{ borderTop: '1px solid rgba(255,255,255,0.12)', paddingTop: 14 }}>
+                  <div className="text-xs font-bold uppercase mb-2" style={{ color: '#FBBF24', letterSpacing: '0.05em' }}>
+                    Last Sold vs Sheet Monthly Benchmark (Last {lastSold.recentCount || 0} Bookings)
+                  </div>
+                  <div className="grid-2" style={{ gap: 10 }}>
+                    <div style={{ padding: 12, borderRadius: 10, background: 'rgba(251, 191, 36, 0.1)', border: '1px solid rgba(251, 191, 36, 0.25)' }}>
+                      <div className="text-xs" style={{ color: '#FDE68A' }}>Last Sold Monthly Price</div>
+                      <div className="mono-metric" style={{ fontSize: 19, fontWeight: 800, color: '#FFFFFF', marginTop: 3 }}>
+                        {lastSold.lastSoldMonthlyPrice > 0 ? `${formatInr(lastSold.lastSoldMonthlyPrice)}/mo` : 'No recent sale'}
+                      </div>
+                      <div className="mono-metric text-xs" style={{ color: '#CBD5E1', marginTop: 3 }}>
+                        Duration: <strong>{lastSold.lastSoldDurationMonths ? `${lastSold.lastSoldDurationMonths}m` : '—'}</strong> · Avg (Last {lastSold.recentCount}): <strong>{lastSold.avgSoldMonthlyPrice ? `${formatInr(lastSold.avgSoldMonthlyPrice)}/mo` : '—'}</strong>
+                      </div>
+                      {lastSold.lastSoldPracticeName && (
+                        <div className="text-xs truncate" style={{ color: '#94A3B8', marginTop: 2 }}>
+                          {lastSold.lastSoldPracticeName} ({lastSold.lastSoldInvoiceDate || '—'})
+                        </div>
+                      )}
+                    </div>
+                    <div style={{ padding: 12, borderRadius: 10, background: 'rgba(20, 184, 166, 0.1)', border: '1px solid rgba(20, 184, 166, 0.28)' }}>
+                      <div className="text-xs" style={{ color: '#99F6E4' }}>Sheet Price / Month (Same Filter)</div>
+                      <div className="mono-metric" style={{ fontSize: 19, fontWeight: 800, color: '#FFFFFF', marginTop: 3 }}>
+                        {lastSold.sheet3MPerMonth > 0 ? `${formatInr(lastSold.sheet3MPerMonth)}/mo` : '—'}
+                      </div>
+                      <div className="mono-metric text-xs" style={{ color: '#CBD5E1', marginTop: 3 }}>
+                        3M: <strong>{formatInr(lastSold.sheet3MPerMonth)}/mo</strong> · 6M: <strong>{formatInr(lastSold.sheet6MPerMonth)}/mo</strong>
+                      </div>
+                      <div className="mono-metric text-xs" style={{ color: '#5EEAD4', marginTop: 2 }}>
+                        Sold Range: {lastSold.minSoldMonthlyPrice ? `${formatInr(lastSold.minSoldMonthlyPrice)} – ${formatInr(lastSold.maxSoldMonthlyPrice)}/mo` : '—'}
+                      </div>
+                    </div>
+                  </div>
+                </div>
               )}
             </div>
           </div>
@@ -308,11 +349,35 @@ export default function SlotHistoryCheckPage({ onOpenAssistant }) {
             </div>
           </div>
 
-          {/* Scorecard_Check History Table */}
+          {/* Scorecard_Check History Table (Last 10-15 + Full View) */}
           <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
-            <div className="flex items-center justify-between" style={{ padding: '16px 20px', borderBottom: '1px solid #E2E8F0' }}>
-              <h2 className="section-title">Scorecard_Check · Active &amp; Historical Bookings</h2>
-              <span className="mono-metric text-xs text-muted">{data?.totalMatchingHistory || 0} matching bookings</span>
+            <div className="flex items-center justify-between flex-wrap gap-3" style={{ padding: '16px 20px', borderBottom: '1px solid #E2E8F0' }}>
+              <div>
+                <h2 className="section-title">Scorecard_Check · Last 10–15 Slot History &amp; Price Benchmark</h2>
+                <p className="text-xs text-muted mt-0.5">
+                  Sorted newest first · compares actual sold monthly rate &amp; duration against current Sheet price/month
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <div className="tab-group">
+                  <button
+                    type="button"
+                    className={`tab-btn ${historyScope === 'last15' ? 'active' : ''}`}
+                    style={{ fontSize: 12, padding: '5px 10px' }}
+                    onClick={() => setHistoryScope('last15')}
+                  >
+                    Last 15 ({Math.min(15, allHistory.length)})
+                  </button>
+                  <button
+                    type="button"
+                    className={`tab-btn ${historyScope === 'all' ? 'active' : ''}`}
+                    style={{ fontSize: 12, padding: '5px 10px' }}
+                    onClick={() => setHistoryScope('all')}
+                  >
+                    All ({data?.totalMatchingHistory || 0})
+                  </button>
+                </div>
+              </div>
             </div>
             <div className="table-container">
               <table>
@@ -323,7 +388,8 @@ export default function SlotHistoryCheckPage({ onOpenAssistant }) {
                     <th>Campaign Dates</th>
                     <th>Status</th>
                     <th>Duration</th>
-                    <th>Monthly Cost</th>
+                    <th>Sold ₹/Mo</th>
+                    <th>Sheet ₹/Mo (3M / 6M)</th>
                     <th>Days Left</th>
                     <th>Segment / Tier</th>
                     <th>365d Util</th>
@@ -331,7 +397,7 @@ export default function SlotHistoryCheckPage({ onOpenAssistant }) {
                 </thead>
                 <tbody>
                   {history.length === 0 ? (
-                    <tr><td colSpan={9} className="text-muted text-sm" style={{ textAlign: 'center', padding: 28 }}>No booking history for this slot filter</td></tr>
+                    <tr><td colSpan={10} className="text-muted text-sm" style={{ textAlign: 'center', padding: 28 }}>No booking history for this slot filter</td></tr>
                   ) : (
                     history.map((h, idx) => (
                       <tr key={`${h.campaignId}-${h.practiceId}-${idx}`}>
@@ -346,8 +412,15 @@ export default function SlotHistoryCheckPage({ onOpenAssistant }) {
                         <td>
                           <span className={`badge ${h.status === 'LIVE' ? 'badge-green' : 'badge-blue'}`}>{h.status}</span>
                         </td>
-                        <td className="mono-metric text-xs">{h.durationMonths}m</td>
-                        <td className="mono-metric font-bold">{formatInr(h.costPerMonth)}</td>
+                        <td className="mono-metric text-xs font-bold">{h.durationMonths}m</td>
+                        <td className="mono-metric font-bold" style={{ color: '#0F172A' }}>{formatInr(h.costPerMonth)}/mo</td>
+                        <td className="mono-metric text-xs" style={{ color: '#0D9488' }}>
+                          {h.sheetPrice3MPerMonth > 0 ? (
+                            <>
+                              <strong>{formatInr(h.sheetPrice3MPerMonth)}</strong> / {formatInr(h.sheetPrice6MPerMonth)}
+                            </>
+                          ) : '—'}
+                        </td>
                         <td className="mono-metric">{h.daysLeft}d</td>
                         <td className="text-xs">{h.marketSegment} · {h.tier}</td>
                         <td className="mono-metric text-xs">{h.utilization365}</td>

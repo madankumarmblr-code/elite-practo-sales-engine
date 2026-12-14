@@ -44,9 +44,11 @@ export const ALL_PERMISSIONS = [
   { id: 'users:delete', label: 'Delete or Suspend Users', group: 'User Management', desc: 'Deactivate or permanently remove employee accounts' },
   { id: 'settings:read', label: 'View System Settings', group: 'System & Security', desc: 'Inspect platform configurations and server health' },
   { id: 'settings:write', label: 'Modify System Settings', group: 'System & Security', desc: 'Update organization branding, defaults, and parameters' },
+  { id: 'system:manage', label: 'Manage System & Hierarchies', group: 'System & Security', desc: 'Sync master hierarchies, sheets, and system operations' },
   { id: 'api_integrations:read', label: 'View API Integrations', group: 'System & Security', desc: 'Check connectivity for Sarvam, Meta, Nvidia, and DB' },
   { id: 'api_integrations:write', label: 'Manage API Keys & Webhooks', group: 'System & Security', desc: 'Update production secrets and telephony endpoints' },
   { id: 'audit:read', label: 'Compliance Audit Trail', group: 'System & Security', desc: 'Inspect tamper-evident audit logs and security events' },
+  { id: 'compliance:read', label: 'View DPDP / HIPAA Compliance', group: 'System & Security', desc: 'Inspect consent logs and regulatory compliance status' },
 ];
 
 export const ROLES = {
@@ -115,7 +117,7 @@ export const ROLES = {
     permissions: [
       'dashboard:read', 'reports:read',
       'leads:read', 'voice:read', 'voice:listen',
-      'proposals:read', 'audit:read', 'settings:read',
+      'proposals:read', 'audit:read', 'compliance:read', 'settings:read',
     ],
   },
   viewer: {

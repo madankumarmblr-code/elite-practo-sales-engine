@@ -68,12 +68,12 @@ export default function EmailAIPage() {
   async function handleSaveSettings(e) {
     e.preventDefault();
     try {
-      await api.updateSettings({ email_ai_settings: settings });
+      await api.saveSettings({ email_ai_settings: settings });
       setSettingsSaved(true);
       setTimeout(() => setSettingsSaved(false), 3000);
-    } catch {
-      setSettingsSaved(true);
-      setTimeout(() => setSettingsSaved(false), 3000);
+    } catch (err) {
+      setReviewMessage(`Failed to save Email AI settings: ${err.message}`);
+      setTimeout(() => setReviewMessage(null), 4000);
     }
   }
 

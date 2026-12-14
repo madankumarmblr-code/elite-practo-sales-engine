@@ -52,8 +52,8 @@ export default function WhatsAppPage() {
             doctorName: cleanDoc,
             clinicName: cleanClinic,
             phone: first.phone || '',
-            product: first.product || 'prime',
-            customMessage: TEMPLATES[first.product === 'reach' ? 'reach' : 'prime'].text(cleanDoc, cleanClinic),
+            product: first.product_interest || first.product || 'prime',
+            customMessage: TEMPLATES[(first.product_interest || first.product) === 'reach' ? 'reach' : 'prime'].text(cleanDoc, cleanClinic),
           }));
         }
       })
@@ -70,7 +70,7 @@ export default function WhatsAppPage() {
       // Also fetch autopilot items to guarantee zero missing items
       const autoRes = await api.getAutopilotQueue({ limit: 100 }).catch(() => []);
       const autoMsgs = (autoRes || [])
-        .filter((item) => item.whatsapp_status || item.current_stage === 'whatsapp')
+        .filter((item) => item.whatsapp_status || item.current_stage === 'whatsapp' || item.current_stage === 'whatsapp_sent')
         .map((item) => ({
           id: `auto_${item.id}`,
           doctorName: (item.owner_name || 'Doctor').replace(/^(Dr\.?|Doctor)\s*/i, ''),
@@ -81,8 +81,8 @@ export default function WhatsAppPage() {
           status: item.whatsapp_status || 'delivered',
           statusLabel: item.whatsapp_status ? `WhatsApp: ${item.whatsapp_status}` : 'Delivered via Web Dispatch',
           sentAt: item.updated_at ? new Date(item.updated_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Recently',
-          body: item.whatsapp_summary || `Practo AI automated summary dispatched for ${item.clinic_name || 'clinic'}.`,
-          waLink: `https://wa.me/${item.phone}?text=${encodeURIComponent(item.whatsapp_summary || 'Hello from Practo')}`,
+          body: item.whatsapp_text || item.whatsapp_summary || `Practo AI automated summary dispatched for ${item.clinic_name || 'clinic'}.`,
+          waLink: `https://wa.me/${item.phone}?text=${encodeURIComponent(item.whatsapp_text || item.whatsapp_summary || 'Hello from Practo')}`,
           reply: null,
         }));
 
@@ -167,7 +167,7 @@ export default function WhatsAppPage() {
   function handlePickLead(p) {
     const cleanDoc = (p.doctor_name || p.name || 'Doctor').replace(/^(Dr\.?|Doctor)\s*/i, '');
     const cleanClinic = p.clinic_name || 'Clinic';
-    const prod = p.product || 'prime';
+    const prod = p.product_interest || p.product || 'prime';
     const tplKey = prod === 'reach' ? 'reach' : 'prime';
     setForm({
       doctorName: cleanDoc,
@@ -313,10 +313,15 @@ export default function WhatsAppPage() {
     setSendResult({ type: 'success', text: `Successfully loaded ${newItems.length} WhatsApp outreach targets!` });
   }
 
-  function handleSaveSettings(e) {
+  async function handleSaveSettings(e) {
     e.preventDefault();
-    setSettingsSaved(true);
-    setTimeout(() => setSettingsSaved(false), 3000);
+    try {
+      await api.saveSettings({ whatsapp_settings: settings });
+      setSettingsSaved(true);
+      setTimeout(() => setSettingsSaved(false), 3000);
+    } catch (err) {
+      setSendResult({ type: 'error', text: `Failed to save WhatsApp settings: ${err.message}` });
+    }
   }
 
   // Dashboard Metrics

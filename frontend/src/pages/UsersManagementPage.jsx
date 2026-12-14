@@ -10,6 +10,7 @@ const ROLE_CONFIG = [
   { id: 'sales_agent', label: 'Sales Rep', badge: 'badge-teal', desc: 'Daily calling, doctor outreach, AI call triggering & proposal drafting' },
   { id: 'ops_specialist', label: 'Operations Specialist', badge: 'badge-yellow', desc: 'Doctor web scraping, clinic data cleaning & bulk CSV import' },
   { id: 'auditor', label: 'Compliance Auditor', badge: 'badge-gray', desc: 'Read-only access to audit trails, call recordings & compliance logs' },
+  { id: 'viewer', label: 'Read-Only Viewer', badge: 'badge-gray', desc: 'Read-only executive dashboard & pipeline visibility' },
 ];
 
 const PRESET_TERRITORIES = [
@@ -58,6 +59,9 @@ export default function UsersManagementPage() {
     canExport: true,
     canTriggerAutopilot: true,
     canApproveProposals: false,
+    slackUserId: '',
+    whatsappNumber: '',
+    gmailEmail: '',
     permissions: [],
   };
 
@@ -152,6 +156,9 @@ export default function UsersManagementPage() {
       canExport: Boolean(user.canExport),
       canTriggerAutopilot: Boolean(user.canTriggerAutopilot),
       canApproveProposals: Boolean(user.canApproveProposals),
+      slackUserId: user.slackUserId || '',
+      whatsappNumber: user.whatsappNumber || user.phone || '',
+      gmailEmail: user.gmailEmail || user.email || '',
       permissions: Array.isArray(user.permissions) ? user.permissions : [],
     });
     setShowModal(true);
@@ -713,6 +720,43 @@ export default function UsersManagementPage() {
                         onChange={(e) => setForm({ ...form, password: e.target.value })}
                         required={modalMode === 'create'}
                         placeholder={modalMode === 'create' ? 'Min 6 characters' : '••••••••'}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid-3" style={{ gap: 10 }}>
+                    <div>
+                      <label className="text-xs font-bold text-secondary mb-1" style={{ display: 'block', textTransform: 'uppercase' }}>
+                        Slack User / Channel
+                      </label>
+                      <input
+                        className="input"
+                        value={form.slackUserId}
+                        onChange={(e) => setForm({ ...form, slackUserId: e.target.value })}
+                        placeholder="@rep or #channel"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-xs font-bold text-secondary mb-1" style={{ display: 'block', textTransform: 'uppercase' }}>
+                        WhatsApp Alert Number
+                      </label>
+                      <input
+                        className="input"
+                        value={form.whatsappNumber}
+                        onChange={(e) => setForm({ ...form, whatsappNumber: e.target.value })}
+                        placeholder="+9198..."
+                      />
+                    </div>
+                    <div>
+                      <label className="text-xs font-bold text-secondary mb-1" style={{ display: 'block', textTransform: 'uppercase' }}>
+                        Gmail Alert Email
+                      </label>
+                      <input
+                        className="input"
+                        type="email"
+                        value={form.gmailEmail}
+                        onChange={(e) => setForm({ ...form, gmailEmail: e.target.value })}
+                        placeholder="rep@gmail.com"
                       />
                     </div>
                   </div>

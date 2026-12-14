@@ -93,6 +93,51 @@ const CORE_INTEGRATIONS = [
     secrets: {},
     is_default: 1,
   },
+  {
+    provider: 'google_gemini',
+    label: 'Google Gemini AI',
+    category: 'AI Intelligence',
+    channel: 'ai',
+    notes: 'Google Gemini 3.6 Flash multimodal healthcare discovery & copy generation',
+    config: { model: process.env.GEMINI_MODEL || 'gemini-3.6-flash' },
+    secrets: { apiKey: process.env.GEMINI_API_KEY || '' },
+    is_default: 1,
+  },
+  {
+    provider: 'slack_alerts',
+    label: 'Slack Alerts & Notifications',
+    category: 'Alerts',
+    channel: 'slack',
+    notes: 'Slack Incoming Webhook or Bot Token for pipeline, reminder, and Reach slot alerts',
+    config: {
+      channelName: process.env.SLACK_CHANNEL || '#practo-sales-alerts',
+      webhookUrl: process.env.SLACK_WEBHOOK_URL || '',
+    },
+    secrets: {
+      webhookUrl: process.env.SLACK_WEBHOOK_URL || '',
+      botToken: process.env.SLACK_BOT_TOKEN || '',
+    },
+    is_default: 0,
+  },
+  {
+    provider: 'gmail_smtp',
+    label: 'Gmail / SMTP Email Sender',
+    category: 'Messaging',
+    channel: 'email',
+    notes: 'Gmail App Password / SMTP transport for automated proposal emails and user reminder alerts',
+    config: {
+      host: process.env.SMTP_HOST || 'smtp.gmail.com',
+      port: Number(process.env.SMTP_PORT || 465),
+      secure: true,
+      user: process.env.GMAIL_USER || process.env.SMTP_USER || '',
+      fromName: process.env.EMAIL_FROM_NAME || 'Practo Sales Engine',
+      appsScriptWebhookUrl: process.env.GMAIL_WEBHOOK_URL || '',
+    },
+    secrets: {
+      pass: process.env.GMAIL_APP_PASSWORD || process.env.SMTP_PASS || '',
+    },
+    is_default: 0,
+  },
 ];
 
 function ensureCoreIntegrations() {

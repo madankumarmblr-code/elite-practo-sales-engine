@@ -68,6 +68,10 @@ export default function LeadsPage() {
   const [stage, setStage] = useState('');
   const [workflowTab, setWorkflowTab] = useState('all'); // 'all' | 'autopilot' | 'manual'
   const [productFilter, setProductFilter] = useState(''); // '' | 'prime' | 'reach'
+  const [assignedFilter, setAssignedFilter] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState('');
+  const [sortBy, setSortBy] = useState('updated_at');
+  const [teamUsers, setTeamUsers] = useState([]);
 
   const [selectedIds, setSelectedIds] = useState([]);
   const [showModal, setShowModal] = useState(false);
@@ -141,6 +145,9 @@ export default function LeadsPage() {
         stage: stage || undefined,
         workflowStage: workflowTab !== 'all' ? workflowTab : undefined,
         productInterest: productFilter || undefined,
+        assignedTo: assignedFilter || undefined,
+        category: categoryFilter || undefined,
+        sortBy,
         limit: 100,
       });
       let filtered = data.leads || [];
@@ -185,7 +192,11 @@ export default function LeadsPage() {
     }
   }
 
-  useEffect(() => { fetchLeads(); }, [search, stage, workflowTab, productFilter]); // eslint-disable-line
+  useEffect(() => {
+    api.getUsers().then((u) => setTeamUsers(Array.isArray(u) ? u : [])).catch(() => {});
+  }, []);
+
+  useEffect(() => { fetchLeads(); }, [search, stage, workflowTab, productFilter, assignedFilter, categoryFilter, sortBy]); // eslint-disable-line
 
   function toggleSelectAll() {
     if (selectedIds.length === leads.length) setSelectedIds([]);
@@ -713,6 +724,43 @@ export default function LeadsPage() {
             <option value="reach">Practo Reach</option>
           </select>
 
+          <select
+            className="input"
+            value={assignedFilter}
+            onChange={(e) => setAssignedFilter(e.target.value)}
+            style={{ width: 145, padding: '6px 10px', fontSize: 12.5 }}
+          >
+            <option value="">All Users</option>
+            <option value="Unassigned">Unassigned</option>
+            {teamUsers.map((u) => <option key={u.id} value={u.name}>{u.name}</option>)}
+          </select>
+
+          <select
+            className="input"
+            value={categoryFilter}
+            onChange={(e) => setCategoryFilter(e.target.value)}
+            style={{ width: 145, padding: '6px 10px', fontSize: 12.5 }}
+          >
+            <option value="">All Categories</option>
+            {Array.from(new Set(['General', 'Hot Prospect', 'Renewal', 'Enterprise', 'Dermatology', 'Dental', ...leads.map((l) => l.category).filter(Boolean)])).map((c) => (
+              <option key={c} value={c}>{c}</option>
+            ))}
+          </select>
+
+          <select
+            className="input"
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value)}
+            style={{ width: 150, padding: '6px 10px', fontSize: 12.5 }}
+          >
+            <option value="updated_at">Sort: Recent</option>
+            <option value="name">Sort: Name (A–Z)</option>
+            <option value="assigned_to">Sort: User (A–Z)</option>
+            <option value="order_id">Sort: Order ID</option>
+            <option value="category">Sort: Category</option>
+            <option value="follow_up_at">Sort: Follow-Up Due</option>
+          </select>
+
           <button className="btn btn-ghost btn-sm" onClick={fetchLeads} title="Refresh CRM Leads">⟳</button>
         </div>
       </div>
@@ -799,12 +847,24 @@ export default function LeadsPage() {
                         <span className={`badge ${isPrime ? 'badge-blue' : 'badge-teal'}`}>
                           {isPrime ? '⚡ Prime' : '🎯 Reach'}
                         </span>
+                        {lead.category && lead.category !== 'General' && (
+                          <div className="mt-1"><span className="badge badge-purple">{lead.category}</span></div>
+                        )}
+                        {lead.product_line && (
+                          <div className="text-xs text-muted mt-0.5">{lead.product_line}</div>
+                        )}
                       </td>
 
                       <td>
                         <span className={`badge ${lead.workflow_stage === 'autopilot' ? 'badge-purple' : 'badge-gray'}`}>
                           {lead.workflow_stage === 'autopilot' ? '🚀 Autopilot' : '📞 Manual'}
                         </span>
+                        <div className="text-xs text-muted mt-1">
+                          👤 {lead.assigned_to || 'Unassigned'}
+                        </div>
+                        {lead.order_id && (
+                          <div className="mono-metric text-xs text-muted">{lead.order_id}</div>
+                        )}
                       </td>
 
                       <td>

@@ -205,6 +205,32 @@ export const api = {
   toolkitSlotHistory: (params) => get('/toolkit/slot-history', params),
   toolkitReachAlerts: (params) => get('/toolkit/reach-alerts', params),
 
+  // ── User Sheets, Reminders & Multi-Channel Alerts ──────────────────────────
+  getUserSheets: () => get('/user-sheets'),
+  getUserSheetsOverview: (params) => get('/user-sheets/overview', params),
+  createUserSheet: (data) => post('/user-sheets', data),
+  syncUserSheet: (id, data) => post(`/user-sheets/${id}/sync`, data),
+  deleteUserSheet: (id) => del(`/user-sheets/${id}`),
+
+  getReminders: (params) => get('/reminders', params),
+  createReminder: (data) => post('/reminders', data),
+  updateReminder: (id, data) => patch(`/reminders/${id}`, data),
+  sendReminderNow: (id, data) => post(`/reminders/${id}/send`, data),
+  dispatchDueReminders: () => post('/reminders/dispatch-due'),
+  deleteReminder: (id) => del(`/reminders/${id}`),
+
+  getAlertChannels: () => get('/alerts/channels'),
+  sendAlert: (data) => post('/alerts/send', data),
+  testAlertChannel: (data) => post('/alerts/test-channel', data),
+
+  // ── SuperAdmin AI Fixer & Developer Studio ─────────────────────────────────
+  getDevFixerContext: () => get('/dev-fixer/context'),
+  getDevFixerFile: (filePath) => get('/dev-fixer/file', { path: filePath }),
+  runDevFixerTests: () => post('/dev-fixer/test-run'),
+  analyzeWithDevFixer: (data) => post('/dev-fixer/analyze', data),
+  applyDevFixerLocal: (data) => post('/dev-fixer/apply-local', data),
+  repairDevFixerRuntime: (action = 'all') => post('/dev-fixer/repair-runtime', { action }),
+
   // ── System ─────────────────────────────────────────────────────────────────
   getSystemEvents: (params) => get('/system/events', params),
   getSystemHealth: () => get('/system/health'),

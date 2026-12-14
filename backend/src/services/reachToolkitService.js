@@ -55,6 +55,33 @@ function toNum(val) {
   return Number.isFinite(n) ? n : 0;
 }
 
+const MONTH_INDEX = {
+  jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5,
+  jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11,
+};
+
+function parseSheetDateMs(str) {
+  const s = String(str || '').trim();
+  if (!s) return 0;
+  // ISO YYYY-MM-DD or YYYY-MM
+  let m = s.match(/^(\d{4})[-/](\d{1,2})(?:[-/](\d{1,2}))?$/);
+  if (m) return Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3] || 1));
+  // DD/MM/YYYY or DD-MM-YYYY
+  m = s.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{2,4})$/);
+  if (m) {
+    const yr = m[3].length === 2 ? 2000 + Number(m[3]) : Number(m[3]);
+    return Date.UTC(yr, Number(m[2]) - 1, Number(m[1]));
+  }
+  // MMM-YY or MMM YYYY (e.g. Aug-26, Aug 2026)
+  m = s.match(/^([a-zA-Z]{3})[-/\s](\d{2,4})$/);
+  if (m && MONTH_INDEX[m[1].toLowerCase()] != null) {
+    const yr = m[2].length === 2 ? 2000 + Number(m[2]) : Number(m[2]);
+    return Date.UTC(yr, MONTH_INDEX[m[1].toLowerCase()], 1);
+  }
+  const parsed = Date.parse(s);
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
 /**
  * Stream lines from a Web ReadableStream (or cached file) without loading huge strings twice.
  */
@@ -519,6 +546,17 @@ class ReachToolkitService {
     const liveCount = filtered.filter((r) => r.status.toUpperCase() === 'LIVE').length;
     const avgDaysLeft = totalMatches > 0 ? Math.round(filtered.reduce((acc, r) => acc + r.daysLeft, 0) / totalMatches) : 0;
 
+    // Order cleanly: LIVE orders expiring soonest first, then newest invoice, then practice name
+    filtered = [...filtered].sort((a, b) => {
+      const aLive = String(a.status || '').toUpperCase() === 'LIVE' ? 0 : 1;
+      const bLive = String(b.status || '').toUpperCase() === 'LIVE' ? 0 : 1;
+      if (aLive !== bLive) return aLive - bLive;
+      if (aLive === 0 && a.daysLeft !== b.daysLeft) return a.daysLeft - b.daysLeft;
+      const dateDiff = parseSheetDateMs(b.invoiceDate || b.startDate) - parseSheetDateMs(a.invoiceDate || a.startDate);
+      if (dateDiff !== 0) return dateDiff;
+      return String(a.practiceName || '').localeCompare(String(b.practiceName || ''));
+    });
+
     const firstMatch = filtered[0] || null;
     const citiesSet = new Set();
     const statusSet = new Set();
@@ -527,9 +565,10 @@ class ReachToolkitService {
       if (r.status) statusSet.add(r.status);
     }
 
+    const sortedPractices = [...practices].sort((a, b) => String(a.practiceName || '').localeCompare(String(b.practiceName || '')));
     const matchingPractices = q
-      ? practices.filter((p) => p.practiceId.includes(q) || p.practiceName.toLowerCase().includes(q)).slice(0, 12)
-      : practices.slice(0, 12);
+      ? sortedPractices.filter((p) => p.practiceId.includes(q) || p.practiceName.toLowerCase().includes(q)).slice(0, 12)
+      : sortedPractices.slice(0, 12);
 
     return {
       practice: pid && firstMatch ? { practiceId: firstMatch.practiceId, practiceName: firstMatch.practiceName, city: firstMatch.city } : null,
@@ -554,8 +593,9 @@ class ReachToolkitService {
   async searchRoiPractices({ query = '', limit = 15 } = {}) {
     const raw = await this.loadRawData();
     const q = String(query || '').trim().toLowerCase();
-    if (!q) return raw.practices.slice(0, limit);
-    return raw.practices
+    const sorted = [...raw.practices].sort((a, b) => String(a.practiceName || '').localeCompare(String(b.practiceName || '')));
+    if (!q) return sorted.slice(0, limit);
+    return sorted
       .filter((p) => p.practiceId.toLowerCase().includes(q) || p.practiceName.toLowerCase().includes(q) || p.city.toLowerCase().includes(q))
       .slice(0, limit);
   }
@@ -602,7 +642,9 @@ class ReachToolkitService {
 
     const specFilter = String(speciality || '').trim();
     const scoped = specFilter ? decoded.filter((r) => r.speciality === specFilter) : decoded;
-    const sortedMonths = Array.from(new Set(scoped.map((r) => r.month))).sort();
+    const sortedMonths = Array.from(new Set(scoped.map((r) => r.month))).sort(
+      (a, b) => parseSheetDateMs(a) - parseSheetDateMs(b) || String(a).localeCompare(String(b))
+    );
 
     // Aggregate monthly series (safe division everywhere — no #DIV/0!)
     const monthlySeries = sortedMonths.map((mo) => {
@@ -763,24 +805,84 @@ class ReachToolkitService {
       localitiesCovered = Array.from(set).slice(0, 120);
     }
 
-    // Matching Scorecard_Check rows from Score_Base
-    const matchingHistory = scoreRows.filter((r) => {
-      if (activeCity && r.reachCity.toLowerCase() !== activeCity.toLowerCase()) return false;
-      if (activeZone && r.zone.toLowerCase() !== activeZone.toLowerCase()) return false;
-      if (keyword && r.keyword.toLowerCase() !== keyword.toLowerCase()) return false;
-      if (position && r.position !== String(position).trim()) return false;
-      return true;
-    });
+    // Build fast lookup for sheet pricing by (city, zone, keyword, position)
+    const slotPriceMap = new Map();
+    for (const s of slots) {
+      const k = `${s.city.toLowerCase()}::${s.zone.toLowerCase()}::${s.keyword.toLowerCase()}::${s.position}`;
+      slotPriceMap.set(k, s);
+    }
+
+    // Matching Scorecard_Check rows from Score_Base (sorted newest booking first)
+    const matchingHistoryRaw = scoreRows
+      .filter((r) => {
+        if (activeCity && r.reachCity.toLowerCase() !== activeCity.toLowerCase()) return false;
+        if (activeZone && r.zone.toLowerCase() !== activeZone.toLowerCase()) return false;
+        if (keyword && r.keyword.toLowerCase() !== keyword.toLowerCase()) return false;
+        if (position && r.position !== String(position).trim()) return false;
+        return true;
+      })
+      .sort((a, b) => {
+        const invDiff = parseSheetDateMs(b.invoiceDate || b.startDate) - parseSheetDateMs(a.invoiceDate || a.startDate);
+        if (invDiff !== 0) return invDiff;
+        return parseSheetDateMs(b.endDate) - parseSheetDateMs(a.endDate);
+      });
+
+    const enrichWithSheetPrice = (r) => {
+      const exactKey = `${r.reachCity.toLowerCase()}::${r.zone.toLowerCase()}::${r.keyword.toLowerCase()}::${r.position}`;
+      const matchedSlot = slotPriceMap.get(exactKey) || matchingSlots[0] || null;
+      const sheet3MTotal = matchedSlot?.price3M || 0;
+      const sheet6MTotal = matchedSlot?.price6M || 0;
+      return {
+        ...r,
+        sheetPrice3M: sheet3MTotal,
+        sheetPrice6M: sheet6MTotal,
+        sheetPrice3MPerMonth: sheet3MTotal > 0 ? Math.round(sheet3MTotal / 3) : 0,
+        sheetPrice6MPerMonth: sheet6MTotal > 0 ? Math.round(sheet6MTotal / 6) : 0,
+      };
+    };
+
+    const matchingHistory = matchingHistoryRaw.map(enrichWithSheetPrice);
+    const recentHistory = matchingHistory.slice(0, 15);
 
     const primarySlot = matchingSlots[0] || null;
+    const valid3M = matchingSlots.filter((s) => s.price3M > 0);
+    const valid6M = matchingSlots.filter((s) => s.price6M > 0);
+    const avg3M = valid3M.length > 0 ? Math.round(valid3M.reduce((sum, s) => sum + s.price3M, 0) / valid3M.length) : (primarySlot?.price3M || 0);
+    const avg6M = valid6M.length > 0 ? Math.round(valid6M.reduce((sum, s) => sum + s.price6M, 0) / valid6M.length) : (primarySlot?.price6M || 0);
+
     const packageQuote = primarySlot
       ? {
           price3M: primarySlot.price3M,
           price3MWithTax: Math.round(primarySlot.price3M * 1.08),
+          price3MPerMonth: Math.round(primarySlot.price3M / 3),
+          price3MPerMonthWithTax: Math.round((primarySlot.price3M * 1.08) / 3),
           price6M: primarySlot.price6M,
           price6MWithTax: Math.round(primarySlot.price6M * 1.08),
+          price6MPerMonth: Math.round(primarySlot.price6M / 6),
+          price6MPerMonthWithTax: Math.round((primarySlot.price6M * 1.08) / 6),
         }
       : null;
+
+    const soldWithPrices = recentHistory.filter((h) => h.costPerMonth > 0);
+    const latestBooking = recentHistory[0] || null;
+    const lastSoldSummary = {
+      recentCount: recentHistory.length,
+      lastSoldMonthlyPrice: latestBooking?.costPerMonth || 0,
+      lastSoldDurationMonths: latestBooking?.durationMonths || 0,
+      lastSoldPracticeName: latestBooking?.practiceName || '',
+      lastSoldInvoiceDate: latestBooking?.invoiceDate || '',
+      lastSoldStatus: latestBooking?.status || '',
+      lastSoldCampaignDates: latestBooking ? `${latestBooking.startDate} → ${latestBooking.endDate}` : '',
+      avgSoldMonthlyPrice: soldWithPrices.length > 0 ? Math.round(soldWithPrices.reduce((s, x) => s + x.costPerMonth, 0) / soldWithPrices.length) : 0,
+      minSoldMonthlyPrice: soldWithPrices.length > 0 ? Math.min(...soldWithPrices.map((x) => x.costPerMonth)) : 0,
+      maxSoldMonthlyPrice: soldWithPrices.length > 0 ? Math.max(...soldWithPrices.map((x) => x.costPerMonth)) : 0,
+      sheet3MTotal: avg3M,
+      sheet3MPerMonth: avg3M > 0 ? Math.round(avg3M / 3) : 0,
+      sheet3MPerMonthWithTax: avg3M > 0 ? Math.round((avg3M * 1.08) / 3) : 0,
+      sheet6MTotal: avg6M,
+      sheet6MPerMonth: avg6M > 0 ? Math.round(avg6M / 6) : 0,
+      sheet6MPerMonthWithTax: avg6M > 0 ? Math.round((avg6M * 1.08) / 6) : 0,
+    };
 
     return {
       filters: { cities, zones, keywords, positions },
@@ -788,9 +890,11 @@ class ReachToolkitService {
       localitiesCovered,
       slotDetails: matchingSlots.slice(0, 100),
       totalMatchingSlots: matchingSlots.length,
+      recentHistory,
       scorecardHistory: matchingHistory.slice(0, 100),
       totalMatchingHistory: matchingHistory.length,
       packageQuote,
+      lastSoldSummary,
     };
   }
 

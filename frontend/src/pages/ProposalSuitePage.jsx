@@ -965,7 +965,7 @@ export default function ProposalSuitePage({ incomingSlot, onConsumeSlot }) {
                   Practo Technologies Private Limited
                 </div>
               </div>
-              <div style={{ textAlignment: 'right', textAlign: 'right' }}>
+              <div style={{ textAlign: 'right' }}>
                 <h2 style={{ fontSize: 24, fontWeight: 800, color: '#28328C', letterSpacing: '-0.5px', margin: 0 }}>
                   {docType}
                 </h2>

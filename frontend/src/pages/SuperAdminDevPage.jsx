@@ -6,6 +6,7 @@ export default function SuperAdminDevPage() {
   const [ctx, setCtx] = useState({ files: [], runs: [], runtime: '', canWriteLocalFiles: false });
   const [loadingCtx, setLoadingCtx] = useState(true);
   const [kind, setKind] = useState('bug_fix'); // 'bug_fix' | 'new_feature'
+  const [preferredProvider, setPreferredProvider] = useState('auto'); // 'auto' | 'nvidia_nemotron'
   const [title, setTitle] = useState('');
   const [prompt, setPrompt] = useState('');
   const [selectedFiles, setSelectedFiles] = useState([]);
@@ -77,6 +78,7 @@ export default function SuperAdminDevPage() {
         title,
         prompt,
         targetFiles: selectedFiles,
+        preferredProvider,
         runTestsAfter: true,
       });
       setLatestAnalysis(res);
@@ -225,10 +227,21 @@ export default function SuperAdminDevPage() {
               </div>
             </div>
 
-            <button type="submit" className="btn btn-primary" disabled={analyzing}>
-              <EnterpriseIcon name="zap" size={14} />
-              <span>{analyzing ? 'Analyzing Codebase & Running Tests...' : 'Analyze, Generate Patch & Test Run'}</span>
-            </button>
+            <div className="flex items-center gap-2 flex-wrap">
+              <select
+                className="input"
+                style={{ width: 'auto', padding: '5px 28px 5px 10px', fontSize: 12 }}
+                value={preferredProvider}
+                onChange={(e) => setPreferredProvider(e.target.value)}
+              >
+                <option value="auto">Fast Gemini Flash + Nemotron Fallback</option>
+                <option value="nvidia_nemotron">NVIDIA Nemotron 3 Ultra First</option>
+              </select>
+              <button type="submit" className="btn btn-primary" disabled={analyzing}>
+                <EnterpriseIcon name="zap" size={14} />
+                <span>{analyzing ? 'Analyzing Codebase & Running Tests...' : 'Analyze, Generate Patch & Test Run'}</span>
+              </button>
+            </div>
           </form>
 
           {ctx.canWriteLocalFiles && (

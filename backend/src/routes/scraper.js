@@ -1878,6 +1878,60 @@ async function fetchOsmHealthcareFacilities({ city, locality, speciality }) {
   }
 }
 
+function normalizePhoneKey(phone) {
+  const digits = String(phone || '').replace(/\D/g, '');
+  return digits.length >= 10 ? digits.slice(-10) : digits;
+}
+
+function deduplicateClinicList(clinics = []) {
+  const byKey = new Map();
+  const phoneToKey = new Map();
+  const slugToKey = new Map();
+
+  for (const raw of clinics) {
+    const cleanName = decodeHtmlEntities(raw.clinic_name || '');
+    if (!cleanName) continue;
+    const nameSlug = toSlug(cleanName);
+    const citySlug = toSlug(raw.city || '');
+    const phoneKey = normalizePhoneKey(raw.phone || raw.owner_phone || raw.reception_phone || raw.marketing_phone);
+    const nameCityKey = `${nameSlug}_${citySlug}`;
+
+    const existingKey =
+      (phoneKey && phoneToKey.get(phoneKey)) ||
+      (nameSlug && slugToKey.get(nameCityKey)) ||
+      null;
+
+    if (existingKey && byKey.has(existingKey)) {
+      const cur = byKey.get(existingKey);
+      // Merge richer fields into survivor (prefer assigned_crm / on_practo / higher reviews)
+      const preferIncoming =
+        (raw.assigned_crm && !cur.assigned_crm) ||
+        (raw.on_practo && !cur.on_practo) ||
+        ((raw.practo_reviews || 0) > (cur.practo_reviews || 0));
+      const winner = preferIncoming ? { ...cur, ...raw, clinic_name: cleanName } : { ...raw, ...cur };
+      winner.phone = cur.phone || raw.phone || cur.owner_phone || raw.owner_phone || '';
+      winner.owner_phone = cur.owner_phone || raw.owner_phone || winner.phone;
+      winner.email = cur.email || raw.email || cur.owner_email || raw.owner_email || '';
+      winner.owner_email = cur.owner_email || raw.owner_email || winner.email;
+      winner.website = cur.website || raw.website || '';
+      winner.assigned_crm = cur.assigned_crm || raw.assigned_crm || 0;
+      if (Array.isArray(cur.sources) || Array.isArray(raw.sources)) {
+        winner.sources = Array.from(new Set([...(cur.sources || []), ...(raw.sources || [])]));
+      }
+      byKey.set(existingKey, winner);
+      if (phoneKey) phoneToKey.set(phoneKey, existingKey);
+      if (nameSlug) slugToKey.set(nameCityKey, existingKey);
+    } else {
+      const primaryKey = phoneKey || nameCityKey;
+      byKey.set(primaryKey, { ...raw, clinic_name: cleanName });
+      if (phoneKey) phoneToKey.set(phoneKey, primaryKey);
+      if (nameSlug) slugToKey.set(nameCityKey, primaryKey);
+    }
+  }
+
+  return Array.from(byKey.values());
+}
+
 /**
  * Multi-Source Merger, Contact Role Resolver & Deduplicator
  * Filters out invalid clinic names and requires verified phone numbers
@@ -1940,7 +1994,9 @@ async function mergeAndDeduplicateClinics({ livePracto, liveAi, liveGoogle, live
     }
   }
 
-  const rawList = Array.from(mergedMap.values()).filter((c) => isValidClinicName(c.clinic_name));
+  const rawList = deduplicateClinicList(
+    Array.from(mergedMap.values()).filter((c) => isValidClinicName(c.clinic_name))
+  );
 
   // 4. Enrich each clinic across Directory, Apollo.io, Websites, and Role Contacts
   const enrichedList = await Promise.all(
@@ -2377,9 +2433,9 @@ export function registerScraperRoutes(app) {
           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `);
 
-        for (const c of mergedClinics) {
+        for (const c of deduplicateClinicList(mergedClinics)) {
           if (!isValidClinicName(c.clinic_name) || !isValidPhone(c.phone)) continue;
-          const normKey = `${toSlug(c.clinic_name)}_${toSlug(c.locality)}`;
+          const normKey = normalizePhoneKey(c.phone) || `${toSlug(c.clinic_name)}_${toSlug(c.city)}`;
           if (!seenKeys.has(normKey)) {
             seenKeys.add(normKey);
             insertStmt.run(
@@ -2401,11 +2457,12 @@ export function registerScraperRoutes(app) {
       }
     }
 
+    const dedupedRows = deduplicateClinicList(rows);
     const inventoryContext = reachInventoryService.checkInventory(city, targetLocality, speciality);
-    const onPractoCount = rows.filter((r) => r.on_practo === 1).length;
-    const notOnPractoCount = rows.filter((r) => r.on_practo === 0).length;
+    const onPractoCount = dedupedRows.filter((r) => r.on_practo === 1).length;
+    const notOnPractoCount = dedupedRows.filter((r) => r.on_practo === 0).length;
 
-    const enrichedClinics = rows.map((r) => ({
+    const enrichedClinics = dedupedRows.map((r) => ({
       ...r,
       clinic_name: decodeHtmlEntities(r.clinic_name),
       doctor_name: r.doctor_name || r.owner_name || 'Medical Director',

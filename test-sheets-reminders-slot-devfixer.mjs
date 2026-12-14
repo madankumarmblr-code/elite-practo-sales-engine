@@ -94,6 +94,22 @@ async function run() {
   const testRun = await req(app, 'POST', '/api/dev-fixer/test-run', {}, adminToken);
   assert(testRun.status === 200 && testRun.data.ok === true && testRun.data.failed === 0, 'SuperAdmin self-test runner passes all checks');
 
+  // 7. Scraper search deduplication (insert duplicate phone/name rows and verify single clinic returned)
+  const dupCity = 'TestDedupCity';
+  const dupPhone = '+919988776655';
+  const tsNow = new Date().toISOString();
+  db.prepare("DELETE FROM scraped_clinics WHERE city = ?").run(dupCity);
+  db.prepare(`
+    INSERT INTO scraped_clinics (id, clinic_name, city, locality, speciality, owner_phone, reception_phone, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?), (?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(
+    'dup_1', 'Apex Skin Clinic', dupCity, 'Zone A', 'Dermatology', dupPhone, dupPhone, tsNow, tsNow,
+    'dup_2', 'Apex Skin Clinic', dupCity, 'Zone A', 'Dermatology', dupPhone, dupPhone, tsNow, tsNow
+  );
+  const scraperRes = await req(app, 'GET', `/api/scraper/search?city=${dupCity}&locality=Zone%20A&speciality=Dermatology`, null, adminToken);
+  db.prepare("DELETE FROM scraped_clinics WHERE city = ?").run(dupCity);
+  assert(scraperRes.status === 200 && scraperRes.data.clinics.length === 1, 'Lead Scraper deduplicates duplicate phone/clinic rows');
+
   const overview = getSheetsOverview({ groupBy: 'user' });
   assert(Array.isArray(overview.groups), 'getSheetsOverview returns groups');
 

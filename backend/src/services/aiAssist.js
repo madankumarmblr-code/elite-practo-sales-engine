@@ -35,7 +35,7 @@ export function getGeminiCredentials() {
   return { apiKey, model };
 }
 
-export async function geminiGenerate({ prompt, contents, model, temperature = 0.3, maxTokens = 1024, responseMimeType }) {
+export async function geminiGenerate({ prompt, contents, model, temperature = 0.3, maxTokens = 1024, responseMimeType, timeoutMs = 25000 }) {
   const creds = getGeminiCredentials();
   const activeModel = model || creds.model || DEFAULT_GEMINI_MODEL;
   const apiKey = creds.apiKey || DEFAULT_GEMINI_API_KEY;
@@ -56,7 +56,7 @@ export async function geminiGenerate({ prompt, contents, model, temperature = 0.
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
-    signal: AbortSignal.timeout(25000),
+    signal: AbortSignal.timeout(timeoutMs),
   });
 
   const data = await res.json().catch(() => ({}));
@@ -133,7 +133,7 @@ export function getNvidiaCredentials() {
 /**
  * Call NVIDIA NIM Nemotron Chat Completions API
  */
-export async function nemotronChat({ messages, model, maxTokens = 1024, temperature = 0.3 }) {
+export async function nemotronChat({ messages, model, maxTokens = 1024, temperature = 0.3, timeoutMs = 48000 }) {
   const creds = getNvidiaCredentials();
   const activeModel = model || creds.model || DEFAULT_NVIDIA_MODEL;
   const apiKey = creds.apiKey || DEFAULT_NVIDIA_API_KEY;
@@ -152,7 +152,7 @@ export async function nemotronChat({ messages, model, maxTokens = 1024, temperat
       max_tokens: maxTokens,
       temperature,
     }),
-    signal: AbortSignal.timeout(48000),
+    signal: AbortSignal.timeout(timeoutMs),
   });
 
   const data = await res.json().catch(() => ({}));

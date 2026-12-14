@@ -152,27 +152,61 @@ export function registerDevFixerRoutes(app) {
   });
 
   app.post('/api/dev-fixer/analyze', authRequired, requireSuperAdmin, async (req, res) => {
-    const { kind = 'bug_fix', title = '', prompt = '', targetFiles = [], runTestsAfter = true } = req.body || {};
+    const {
+      kind = 'bug_fix',
+      title = '',
+      prompt = '',
+      targetFiles = [],
+      preferredProvider = 'auto',
+      runTestsAfter = true,
+    } = req.body || {};
     if (!String(prompt || '').trim()) {
       return res.status(400).json({ error: 'Describe the bug or feature in "prompt"' });
     }
 
+    const allFiles = [...listSourceFiles('backend/src'), ...listSourceFiles('frontend/src')];
+
+    // Auto-select relevant files when caller did not pick any manually
+    let effectiveFiles = Array.isArray(targetFiles) ? targetFiles.filter(Boolean).slice(0, 4) : [];
+    if (effectiveFiles.length === 0) {
+      const words = `${title} ${prompt}`
+        .toLowerCase()
+        .replace(/[^a-z0-9\s]/g, ' ')
+        .split(/\s+/)
+        .filter((w) => w.length >= 3);
+      const scored = allFiles
+        .map((fp) => {
+          const low = fp.toLowerCase();
+          let score = 0;
+          for (const w of words) {
+            const stem = w.slice(0, 5);
+            if (low.includes(w)) score += 3;
+            else if (stem.length >= 4 && low.includes(stem)) score += 2;
+          }
+          return { fp, score };
+        })
+        .filter((x) => x.score > 0)
+        .sort((a, b) => b.score - a.score)
+        .slice(0, 2)
+        .map((x) => x.fp);
+      effectiveFiles = scored;
+    }
+
     const loadedSnippets = [];
-    for (const rel of Array.isArray(targetFiles) ? targetFiles.slice(0, 4) : []) {
+    for (const rel of effectiveFiles) {
       try {
         const { clean, abs } = resolveSafeRepoFile(rel);
         if (fs.existsSync(abs)) {
-          loadedSnippets.push(`--- FILE: ${clean} ---\n${fs.readFileSync(abs, 'utf8').slice(0, 8000)}`);
+          loadedSnippets.push(`--- FILE: ${clean} ---\n${fs.readFileSync(abs, 'utf8').slice(0, 4500)}`);
         }
       } catch {}
     }
 
-    const allFiles = [...listSourceFiles('backend/src'), ...listSourceFiles('frontend/src')].slice(0, 120);
     const systemPrompt = `You are the SuperAdmin AI Bug Fixer & Feature Architect inside Elite Practo Sales Engine (Node/Express/SQLite + React/Vite).
 Return a concise, accurate engineering response with:
 1. Root Cause / Architecture Plan
 2. Exact Target Files
-3. Concrete Code Patch (unified diff or exact replacement blocks)
+3. Concrete Code Patch (replacement blocks)
 4. Verification Steps
 Do not invent nonexistent files or APIs.`;
 
@@ -180,33 +214,72 @@ Do not invent nonexistent files or APIs.`;
 Title: ${title || 'SuperAdmin Request'}
 Description: ${prompt}
 
-Available Source Files (subset):
-${allFiles.join('\n')}
+Relevant Source Files (${allFiles.length} total in repo):
+${allFiles.slice(0, 60).join('\n')}
 
 ${loadedSnippets.length > 0 ? `\nSelected File Contents:\n${loadedSnippets.join('\n\n')}` : ''}`;
 
-    let analysis = '';
-    let providerUsed = 'nvidia_nemotron';
-    try {
-      analysis = await nemotronChat({
+    const callGemini = () =>
+      geminiGenerate({
+        prompt: `${systemPrompt}\n\n${userPrompt}`,
+        maxTokens: 1200,
+        temperature: 0.2,
+        timeoutMs: 18000,
+      });
+
+    const callNemotron = () =>
+      nemotronChat({
         messages: [
           { role: 'system', content: systemPrompt },
           { role: 'user', content: userPrompt },
         ],
-        maxTokens: 1600,
+        maxTokens: 1200,
         temperature: 0.2,
+        timeoutMs: 22000,
       });
-    } catch (nvErr) {
+
+    let analysis = '';
+    let providerUsed = 'google_gemini';
+    const order =
+      preferredProvider === 'nvidia_nemotron'
+        ? [
+            { name: 'nvidia_nemotron', fn: callNemotron },
+            { name: 'google_gemini', fn: callGemini },
+          ]
+        : [
+            { name: 'google_gemini', fn: callGemini },
+            { name: 'nvidia_nemotron', fn: callNemotron },
+          ];
+
+    const errors = [];
+    for (const attempt of order) {
       try {
-        providerUsed = 'google_gemini';
-        analysis = await geminiGenerate({
-          prompt: `${systemPrompt}\n\n${userPrompt}`,
-          maxTokens: 1600,
-          temperature: 0.2,
-        });
-      } catch (gmErr) {
-        return res.status(500).json({ error: `AI Fixer unavailable: Nemotron (${nvErr.message}) & Gemini (${gmErr.message})` });
+        const reply = await attempt.fn();
+        if (reply && reply.trim()) {
+          analysis = reply.trim();
+          providerUsed = attempt.name;
+          break;
+        }
+      } catch (err) {
+        errors.push(`${attempt.name}: ${err.message}`);
       }
+    }
+
+    if (!analysis) {
+      providerUsed = 'local_analyzer';
+      analysis = [
+        `### 1. Matched Files & Scope`,
+        effectiveFiles.length > 0
+          ? `Matched likely files:\n${effectiveFiles.map((f) => `- \`${f}\``).join('\n')}`
+          : 'No exact filename match found—attach target files manually from the file selector.',
+        ``,
+        `### 2. AI Provider Notes`,
+        `External LLM providers timed out or failed (${errors.join(' | ')}).`,
+        ``,
+        `### 3. Next Steps`,
+        `- Inspect the matched files above using the inline **Inspect** button.`,
+        `- Run the Platform Self-Test Suite to verify live subsystems.`,
+      ].join('\n');
     }
 
     const testResults = runTestsAfter ? await runSelfTestSuite() : null;
@@ -225,8 +298,8 @@ ${loadedSnippets.length > 0 ? `\nSelected File Contents:\n${loadedSnippets.join(
       String(title || prompt.slice(0, 60)),
       String(prompt),
       'analyzed',
-      JSON.stringify(targetFiles || []),
-      analysis.trim(),
+      JSON.stringify(effectiveFiles),
+      analysis,
       providerUsed,
       JSON.stringify(testResults || {}),
       ts
@@ -239,12 +312,14 @@ ${loadedSnippets.length > 0 ? `\nSelected File Contents:\n${loadedSnippets.join(
       entityId: id,
       details: `SuperAdmin AI Fixer analyzed "${title || kind}" via ${providerUsed}`,
     });
-    await persistDurableDbNow({ force: true });
+    // Non-blocking snapshot flush so Vercel serverless never exceeds 60s
+    persistDurableDbNow({ force: false }).catch(() => {});
 
     res.json({
       id,
       provider: providerUsed,
-      analysis: analysis.trim(),
+      matchedFiles: effectiveFiles,
+      analysis,
       testResults,
       runtime: isServerless ? 'vercel_serverless_readonly' : 'local_writable_node',
     });

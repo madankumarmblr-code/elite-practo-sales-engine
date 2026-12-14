@@ -1,6 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, startTransition } from 'react';
+import { AnimatePresence, m } from 'motion/react';
 import { api } from '../api/client.js';
 import { EnterpriseIcon } from '../components/EnterpriseIcon.jsx';
+import { StaggerGroup, StaggerItem, SPRINGS } from '../components/MotionPrimitives.jsx';
 
 export default function NemotronBrowserPage() {
   const [mode, setMode] = useState('search'); // 'search' | 'browser'
@@ -80,25 +82,58 @@ export default function NemotronBrowserPage() {
         </div>
 
         <div className="tab-group">
-          <button
-            type="button"
-            className={`tab-btn ${mode === 'search' ? 'active' : ''}`}
-            onClick={() => setMode('search')}
-          >
-            🔍 AI Web Search
-          </button>
-          <button
-            type="button"
-            className={`tab-btn ${mode === 'browser' ? 'active' : ''}`}
-            onClick={() => setMode('browser')}
-          >
-            🌐 Live Web Browser
-          </button>
+          {[
+            { id: 'search', label: '🔍 AI Web Search' },
+            { id: 'browser', label: '🌐 Live Web Browser' },
+          ].map((tab) => {
+            const isActive = mode === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                className={`tab-btn ${isActive ? 'active' : ''}`}
+                onClick={() => startTransition(() => setMode(tab.id))}
+              >
+                {isActive && (
+                  <m.span
+                    layoutId="nemotron-tab-pill"
+                    className="tab-active-pill"
+                    transition={SPRINGS.snappy}
+                  />
+                )}
+                {tab.label}
+              </button>
+            );
+          })}
         </div>
       </div>
 
-      {error && <div className="alert alert-error">{error}</div>}
-      {savedMsg && <div className="alert alert-success">{savedMsg}</div>}
+      <AnimatePresence>
+        {error && (
+          <m.div
+            initial={{ opacity: 0, y: -4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={{ duration: 0.18, ease: SPRINGS.easeOut }}
+            className="alert alert-error"
+          >
+            {error}
+          </m.div>
+        )}
+      </AnimatePresence>
+      <AnimatePresence>
+        {savedMsg && (
+          <m.div
+            initial={{ opacity: 0, y: -4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={{ duration: 0.18, ease: SPRINGS.easeOut }}
+            className="alert alert-success"
+          >
+            {savedMsg}
+          </m.div>
+        )}
+      </AnimatePresence>
 
       {mode === 'search' ? (
         <>
@@ -132,7 +167,9 @@ export default function NemotronBrowserPage() {
                   className="btn btn-secondary btn-sm"
                   style={{ borderRadius: 9999, fontSize: 11.5 }}
                   onClick={() => {
-                    setSearchQuery(q);
+                    startTransition(() => {
+                      setSearchQuery(q);
+                    });
                     runWebSearch(null, q);
                   }}
                 >
@@ -143,14 +180,46 @@ export default function NemotronBrowserPage() {
           </form>
 
           {searching && (
-            <div className="card" style={{ padding: 48, textAlign: 'center' }}>
-              <div className="spinner" />
-              <p className="text-muted text-sm mt-3">Searching live web and synthesizing with NVIDIA Nemotron 3 Ultra...</p>
-            </div>
+            <m.div
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.2 }}
+              className="grid-2"
+              style={{ gap: 20, alignItems: 'start' }}
+            >
+              <div className="card">
+                <div className="flex items-center justify-between mb-4">
+                  <div className="skeleton" style={{ width: 220, height: 20, borderRadius: 6 }} />
+                  <div className="skeleton" style={{ width: 62, height: 20, borderRadius: 9999 }} />
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  <div className="skeleton" style={{ width: '96%', height: 14, borderRadius: 6 }} />
+                  <div className="skeleton" style={{ width: '88%', height: 14, borderRadius: 6 }} />
+                  <div className="skeleton" style={{ width: '92%', height: 14, borderRadius: 6 }} />
+                  <div className="skeleton" style={{ width: '74%', height: 14, borderRadius: 6 }} />
+                </div>
+                <div className="flex items-center gap-2 mt-4 text-xs text-muted">
+                  <span className="spinner" style={{ width: 14, height: 14, borderWidth: 2 }} />
+                  <span>Searching live web &amp; synthesizing with NVIDIA Nemotron 3 Ultra...</span>
+                </div>
+              </div>
+              <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <div className="skeleton mb-2" style={{ width: 170, height: 20, borderRadius: 6 }} />
+                {[0, 1, 2].map((idx) => (
+                  <div key={idx} className="skeleton" style={{ width: '100%', height: 74, borderRadius: 12 }} />
+                ))}
+              </div>
+            </m.div>
           )}
 
           {searchData && !searching && (
-            <div className="grid-2" style={{ gap: 20, alignItems: 'start' }}>
+            <m.div
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.24, ease: SPRINGS.easeOut }}
+              className="grid-2"
+              style={{ gap: 20, alignItems: 'start' }}
+            >
               {/* Synthesis Panel */}
               <div className="card">
                 <div className="flex items-center justify-between mb-3">
@@ -169,34 +238,40 @@ export default function NemotronBrowserPage() {
                     <h2 className="section-title">Live Web Results ({searchData.results?.length || 0})</h2>
                     <span className="text-xs text-muted">Click Browse to open in AI Browser</span>
                   </div>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  <StaggerGroup style={{ display: 'flex', flexDirection: 'column', gap: 10 }} stagger={0.04}>
                     {(searchData.results || []).length === 0 ? (
                       <p className="text-muted text-sm">No external web snippets returned for this query.</p>
                     ) : (
                       searchData.results.map((r, i) => (
-                        <div key={i} style={{ padding: '12px 14px', borderRadius: 12, background: '#F8FAFC', border: '1px solid #E2E8F0' }}>
-                          <div className="flex items-start justify-between gap-2">
-                            <div>
-                              <div style={{ fontWeight: 700, fontSize: 13.5, color: '#0F172A' }}>
-                                [{i + 1}] {r.title}
+                        <StaggerItem key={r.url || i}>
+                          <m.div
+                            whileHover={{ y: -1, borderColor: '#CBD5E1' }}
+                            transition={{ duration: 0.14 }}
+                            style={{ padding: '12px 14px', borderRadius: 12, background: '#F8FAFC', border: '1px solid #E2E8F0' }}
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <div>
+                                <div style={{ fontWeight: 700, fontSize: 13.5, color: '#0F172A' }}>
+                                  [{i + 1}] {r.title}
+                                </div>
+                                <div className="mono-metric text-xs" style={{ color: '#0D9488', marginTop: 2 }}>
+                                  {r.domain}
+                                </div>
                               </div>
-                              <div className="mono-metric text-xs" style={{ color: '#0D9488', marginTop: 2 }}>
-                                {r.domain}
-                              </div>
+                              <button
+                                type="button"
+                                className="btn btn-secondary btn-sm"
+                                onClick={() => runBrowse(null, r.url)}
+                              >
+                                🌐 Browse
+                              </button>
                             </div>
-                            <button
-                              type="button"
-                              className="btn btn-secondary btn-sm"
-                              onClick={() => runBrowse(null, r.url)}
-                            >
-                              🌐 Browse
-                            </button>
-                          </div>
-                          {r.snippet && <p className="text-xs text-secondary mt-2" style={{ lineHeight: 1.5 }}>{r.snippet}</p>}
-                        </div>
+                            {r.snippet && <p className="text-xs text-secondary mt-2" style={{ lineHeight: 1.5 }}>{r.snippet}</p>}
+                          </m.div>
+                        </StaggerItem>
                       ))
                     )}
-                  </div>
+                  </StaggerGroup>
                 </div>
 
                 {(searchData.crmMatches || []).length > 0 && (
@@ -216,7 +291,7 @@ export default function NemotronBrowserPage() {
                   </div>
                 )}
               </div>
-            </div>
+            </m.div>
           )}
         </>
       ) : (
@@ -256,14 +331,34 @@ export default function NemotronBrowserPage() {
           </form>
 
           {browsing && (
-            <div className="card" style={{ padding: 48, textAlign: 'center' }}>
-              <div className="spinner" />
-              <p className="text-muted text-sm mt-3">Fetching webpage &amp; analyzing with NVIDIA Nemotron 3 Ultra...</p>
-            </div>
+            <m.div
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.2 }}
+              className="grid-2"
+              style={{ gap: 20, alignItems: 'start' }}
+            >
+              <div className="card">
+                <div className="skeleton mb-3" style={{ width: '65%', height: 20, borderRadius: 6 }} />
+                <div className="skeleton mb-4" style={{ width: '45%', height: 14, borderRadius: 6 }} />
+                <div className="skeleton" style={{ width: '100%', height: 180, borderRadius: 12 }} />
+                <div className="flex items-center gap-2 mt-4 text-xs text-muted">
+                  <span className="spinner" style={{ width: 14, height: 14, borderWidth: 2 }} />
+                  <span>Fetching webpage &amp; analyzing with NVIDIA Nemotron 3 Ultra...</span>
+                </div>
+              </div>
+              <div className="skeleton" style={{ height: 280, borderRadius: 16 }} />
+            </m.div>
           )}
 
           {browseData && !browsing && (
-            <div className="grid-2" style={{ gap: 20, alignItems: 'start' }}>
+            <m.div
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.24, ease: SPRINGS.easeOut }}
+              className="grid-2"
+              style={{ gap: 20, alignItems: 'start' }}
+            >
               {/* Extracted Page & Contacts */}
               <div className="card">
                 <div className="flex items-start justify-between gap-2 mb-3">
@@ -360,7 +455,7 @@ export default function NemotronBrowserPage() {
                   </div>
                 )}
               </div>
-            </div>
+            </m.div>
           )}
         </>
       )}

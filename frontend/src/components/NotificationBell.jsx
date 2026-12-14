@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { AnimatePresence, m } from 'motion/react';
 import { api } from '../api/client.js';
+import { SPRINGS } from './MotionPrimitives.jsx';
 
 export default function NotificationBell({ onNavigate }) {
   const [notifications, setNotifications] = useState([]);
@@ -101,23 +103,28 @@ export default function NotificationBell({ onNavigate }) {
       </button>
 
       {/* Dropdown Panel */}
-      {isOpen && (
-        <div
-          className="fade-in"
-          style={{
-            position: 'absolute',
-            top: 46,
-            right: 0,
-            width: 360,
-            maxWidth: '90vw',
-            background: '#FFFFFF',
-            borderRadius: 12,
-            boxShadow: '0 12px 32px rgba(15, 23, 42, 0.16), 0 2px 6px rgba(15, 23, 42, 0.08)',
-            border: '1px solid #E2E8F0',
-            zIndex: 9999,
-            overflow: 'hidden',
-          }}
-        >
+      <AnimatePresence>
+        {isOpen && (
+          <m.div
+            initial={{ opacity: 0, y: -6, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -6, scale: 0.96 }}
+            transition={SPRINGS.snappy}
+            style={{
+              position: 'absolute',
+              top: 46,
+              right: 0,
+              width: 360,
+              maxWidth: '90vw',
+              background: '#FFFFFF',
+              borderRadius: 12,
+              boxShadow: '0 12px 32px rgba(15, 23, 42, 0.16), 0 2px 6px rgba(15, 23, 42, 0.08)',
+              border: '1px solid #E2E8F0',
+              zIndex: 9999,
+              overflow: 'hidden',
+              transformOrigin: 'top right',
+            }}
+          >
           {/* Panel Header */}
           <div
             style={{
@@ -251,8 +258,9 @@ export default function NotificationBell({ onNavigate }) {
               Autopilot, Sarvam Calls & WhatsApp alerts
             </span>
           </div>
-        </div>
-      )}
+          </m.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

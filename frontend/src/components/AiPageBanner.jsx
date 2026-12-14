@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
+import { AnimatePresence, m } from 'motion/react';
 import { api } from '../api/client.js';
 import { EnterpriseIcon } from './EnterpriseIcon.jsx';
+import { SPRINGS } from './MotionPrimitives.jsx';
 
 export default function AiPageBanner({ activePage, pageLabel, contextData, onOpenAssistant }) {
   const [insight, setInsight] = useState('');
@@ -72,30 +74,48 @@ export default function AiPageBanner({ activePage, pageLabel, contextData, onOpe
         </div>
       </div>
 
-      {error && <div className="alert alert-error mt-3 mb-0">{error}</div>}
+      <AnimatePresence>
+        {error && (
+          <m.div
+            initial={{ opacity: 0, y: -4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={{ duration: 0.18, ease: SPRINGS.easeOut }}
+            className="alert alert-error mt-3 mb-0"
+          >
+            {error}
+          </m.div>
+        )}
+      </AnimatePresence>
 
-      {insight && (
-        <div
-          className="mt-3"
-          style={{
-            background: '#FFFFFF',
-            borderRadius: 12,
-            padding: '14px 16px',
-            border: '1px solid #E2E8F0',
-            fontSize: 13,
-            lineHeight: 1.6,
-            color: '#1E293B',
-            whiteSpace: 'pre-wrap',
-          }}
-        >
-          {insight}
-          {meta && (
-            <div className="mono-metric mt-2" style={{ fontSize: 10.5, color: '#94A3B8' }}>
-              {meta.model} · {meta.latencyMs}ms
-            </div>
-          )}
-        </div>
-      )}
+      <AnimatePresence>
+        {insight && (
+          <m.div
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={{ duration: 0.24, ease: SPRINGS.easeOut }}
+            className="mt-3"
+            style={{
+              background: '#FFFFFF',
+              borderRadius: 12,
+              padding: '14px 16px',
+              border: '1px solid #E2E8F0',
+              fontSize: 13,
+              lineHeight: 1.6,
+              color: '#1E293B',
+              whiteSpace: 'pre-wrap',
+            }}
+          >
+            {insight}
+            {meta && (
+              <div className="mono-metric mt-2" style={{ fontSize: 10.5, color: '#94A3B8' }}>
+                {meta.model} · {meta.latencyMs}ms
+              </div>
+            )}
+          </m.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

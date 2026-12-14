@@ -1,6 +1,8 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { AnimatePresence, m } from 'motion/react';
 import { api } from '../api/client.js';
 import { EnterpriseIcon } from './EnterpriseIcon.jsx';
+import { SPRINGS } from './MotionPrimitives.jsx';
 
 const PAGE_QUICK_PROMPTS = {
   dashboard: [
@@ -46,6 +48,15 @@ export default function GlobalAiAssistant({ isOpen, onClose, activePage, pageLab
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, loading]);
+
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') onClose?.();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
 
   async function sendPrompt(text) {
     const clean = String(text || input).trim();
@@ -110,29 +121,53 @@ export default function GlobalAiAssistant({ isOpen, onClose, activePage, pageLab
     }
   }
 
-  if (!isOpen) return null;
-
   const quickPrompts = PAGE_QUICK_PROMPTS[activePage] || [
     `Give actionable sales recommendations for ${pageLabel}`,
     'Draft a concise Practo Reach + Prime value pitch',
   ];
 
   return (
-    <div
-      style={{
-        position: 'fixed',
-        top: 0,
-        right: 0,
-        bottom: 0,
-        width: 'min(440px, 100vw)',
-        background: '#FFFFFF',
-        borderLeft: '1px solid #E2E8F0',
-        boxShadow: '-12px 0 40px rgba(15, 23, 42, 0.14)',
-        zIndex: 1100,
-        display: 'flex',
-        flexDirection: 'column',
-      }}
-    >
+    <AnimatePresence>
+      {isOpen && (
+        <>
+          <m.div
+            key="copilot-backdrop"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.18 }}
+            onClick={onClose}
+            style={{
+              position: 'fixed',
+              inset: 0,
+              background: 'rgba(15, 23, 42, 0.35)',
+              backdropFilter: 'blur(3px)',
+              WebkitBackdropFilter: 'blur(3px)',
+              zIndex: 1090,
+            }}
+          />
+          <m.aside
+            key="copilot-drawer"
+            role="dialog"
+            aria-label="Nemotron 3 Ultra Copilot"
+            initial={{ x: '100%' }}
+            animate={{ x: 0 }}
+            exit={{ x: '100%' }}
+            transition={SPRINGS.snappy}
+            style={{
+              position: 'fixed',
+              top: 0,
+              right: 0,
+              bottom: 0,
+              width: 'min(440px, 100vw)',
+              background: '#FFFFFF',
+              borderLeft: '1px solid #E2E8F0',
+              boxShadow: '-12px 0 40px rgba(15, 23, 42, 0.16)',
+              zIndex: 1100,
+              display: 'flex',
+              flexDirection: 'column',
+            }}
+          >
       {/* Obsidian Header */}
       <div
         style={{
@@ -231,15 +266,25 @@ export default function GlobalAiAssistant({ isOpen, onClose, activePage, pageLab
           </div>
         </div>
 
-        {showUrlBar && (
-          <input
-            className="input mono-metric"
-            style={{ fontSize: 12, padding: '7px 10px' }}
-            placeholder="https://example-clinic.in (optional URL to browse)"
-            value={targetUrl}
-            onChange={(e) => setTargetUrl(e.target.value)}
-          />
-        )}
+        <AnimatePresence initial={false}>
+          {showUrlBar && (
+            <m.div
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: 'auto' }}
+              exit={{ opacity: 0, height: 0 }}
+              transition={{ duration: 0.18, ease: SPRINGS.easeOut }}
+              style={{ overflow: 'hidden' }}
+            >
+              <input
+                className="input mono-metric"
+                style={{ fontSize: 12, padding: '7px 10px' }}
+                placeholder="https://example-clinic.in (optional URL to browse)"
+                value={targetUrl}
+                onChange={(e) => setTargetUrl(e.target.value)}
+              />
+            </m.div>
+          )}
+        </AnimatePresence>
       </div>
 
       {/* Messages */}
@@ -264,51 +309,63 @@ export default function GlobalAiAssistant({ isOpen, onClose, activePage, pageLab
           </div>
         )}
 
-        {messages.map((m, idx) => (
-          <div
+        {messages.map((mItem, idx) => (
+          <m.div
             key={idx}
+            initial={{ opacity: 0, y: 10, scale: 0.985 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            transition={{ duration: 0.22, ease: SPRINGS.easeOut }}
             style={{
-              alignSelf: m.role === 'user' ? 'flex-end' : 'flex-start',
+              alignSelf: mItem.role === 'user' ? 'flex-end' : 'flex-start',
               maxWidth: '92%',
               padding: '10px 14px',
               borderRadius: 12,
-              background: m.role === 'user' ? '#1456FD' : '#F8FAFC',
-              color: m.role === 'user' ? '#FFFFFF' : '#0F172A',
-              border: m.role === 'user' ? 'none' : '1px solid #E2E8F0',
+              background: mItem.role === 'user' ? '#1456FD' : '#F8FAFC',
+              color: mItem.role === 'user' ? '#FFFFFF' : '#0F172A',
+              border: mItem.role === 'user' ? 'none' : '1px solid #E2E8F0',
               fontSize: 13,
               lineHeight: 1.55,
               whiteSpace: 'pre-wrap',
             }}
           >
-            <div>{m.content}</div>
-            {m.browsedPage && (
+            <div>{mItem.content}</div>
+            {mItem.browsedPage && (
               <div className="mt-2 pt-2" style={{ borderTop: '1px solid #E2E8F0', fontSize: 11, color: '#0D9488' }}>
-                🌐 Browsed: {m.browsedPage.title} ({m.browsedPage.url})
+                🌐 Browsed: {mItem.browsedPage.title} ({mItem.browsedPage.url})
               </div>
             )}
-            {m.sources && m.sources.length > 0 && (
+            {mItem.sources && mItem.sources.length > 0 && (
               <div className="mt-2 pt-2" style={{ borderTop: '1px solid #E2E8F0', display: 'flex', flexDirection: 'column', gap: 4 }}>
                 <span className="text-xs font-bold text-muted">Sources:</span>
-                {m.sources.slice(0, 4).map((s, si) => (
+                {mItem.sources.slice(0, 4).map((s, si) => (
                   <a key={si} href={s.url} target="_blank" rel="noreferrer" style={{ fontSize: 11, color: '#1456FD', textDecoration: 'none' }} className="truncate">
                     [{si + 1}] {s.title}
                   </a>
                 ))}
               </div>
             )}
-            {m.role === 'assistant' && m.latencyMs && (
+            {mItem.role === 'assistant' && mItem.latencyMs && (
               <div className="mono-metric mt-1" style={{ fontSize: 10, color: '#94A3B8' }}>
-                {m.model || 'nvidia/nemotron-3-ultra-550b-a55b'} · {m.latencyMs}ms
+                {mItem.model || 'nvidia/nemotron-3-ultra-550b-a55b'} · {mItem.latencyMs}ms
               </div>
             )}
-          </div>
+          </m.div>
         ))}
 
         {loading && (
-          <div className="flex items-center gap-2 text-xs text-secondary" style={{ padding: '8px 12px' }}>
-            <span className="spinner" style={{ width: 16, height: 16, borderWidth: 2 }} />
+          <m.div
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="flex items-center gap-2 text-xs text-secondary"
+            style={{ padding: '8px 12px', background: '#F8FAFC', borderRadius: 10, border: '1px solid #E2E8F0', alignSelf: 'flex-start' }}
+          >
+            <span className="flex items-center gap-1" aria-hidden="true">
+              <span className="typing-dot" />
+              <span className="typing-dot" />
+              <span className="typing-dot" />
+            </span>
             <span>NVIDIA Nemotron 3 Ultra thinking...</span>
-          </div>
+          </m.div>
         )}
 
         {error && <div className="alert alert-error" style={{ fontSize: 12.5 }}>{error}</div>}
@@ -334,6 +391,9 @@ export default function GlobalAiAssistant({ isOpen, onClose, activePage, pageLab
           Send
         </button>
       </form>
-    </div>
+    </m.aside>
+        </>
+      )}
+    </AnimatePresence>
   );
 }

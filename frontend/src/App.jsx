@@ -1,4 +1,5 @@
-import React, { useState, useCallback, useEffect, lazy, Suspense } from 'react';
+import React, { useState, useCallback, useEffect, lazy, Suspense, startTransition } from 'react';
+import { LazyMotion, MotionConfig, AnimatePresence, domAnimation, m } from 'motion/react';
 import { api, getToken, setToken } from './api/client.js';
 import PractoLogo from './components/PractoLogo.jsx';
 import NotificationBell from './components/NotificationBell.jsx';
@@ -6,6 +7,7 @@ import ErrorBoundary from './components/ErrorBoundary.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import GlobalAiAssistant from './components/GlobalAiAssistant.jsx';
 import EnterpriseIcon from './components/EnterpriseIcon.jsx';
+import { PageTransition, ModuleSkeleton, SPRINGS } from './components/MotionPrimitives.jsx';
 
 const DashboardPage = lazy(() => import('./pages/DashboardPage.jsx'));
 const LeadScraperPage = lazy(() => import('./pages/LeadScraperPage.jsx'));
@@ -53,9 +55,9 @@ const NAV = [
   { id: 'audit', iconName: 'shield', label: 'Audit & Compliance' },
 ];
 
-function Sidebar({ user, activePage, setActivePage, onLogout, onShowLogin }) {
+function SidebarContent({ user, activePage, setActivePage, onLogout, onShowLogin, pillLayoutId }) {
   return (
-    <aside className="sidebar">
+    <>
       {/* Official Practo Brand Logo Header */}
       <div className="sidebar-logo" style={{ padding: '20px 18px', borderBottom: '1px solid var(--border)' }}>
         <PractoLogo size="md" showTagline={true} tagline="Sales Intelligence AI" />
@@ -71,17 +73,29 @@ function Sidebar({ user, activePage, setActivePage, onLogout, onShowLogin }) {
               </div>
             );
           }
+          const isActive = activePage === item.id;
           return (
-            <button
+            <m.button
               key={item.id}
-              className={`nav-item ${activePage === item.id ? 'active' : ''}`}
+              type="button"
+              className={`nav-item ${isActive ? 'active' : ''}`}
               onClick={() => setActivePage(item.id)}
+              whileHover={{ x: isActive ? 0 : 2 }}
+              whileTap={{ scale: 0.985 }}
+              transition={{ duration: 0.14 }}
             >
+              {isActive && pillLayoutId && (
+                <m.span
+                  layoutId={pillLayoutId}
+                  className="nav-active-pill"
+                  transition={SPRINGS.snappy}
+                />
+              )}
               <span className="nav-icon" style={{ display: 'inline-flex', alignItems: 'center' }}>
                 <EnterpriseIcon name={item.iconName} size={17} />
               </span>
               <span>{item.label}</span>
-            </button>
+            </m.button>
           );
         })}
       </nav>
@@ -134,6 +148,14 @@ function Sidebar({ user, activePage, setActivePage, onLogout, onShowLogin }) {
           </button>
         </div>
       </div>
+    </>
+  );
+}
+
+function Sidebar(props) {
+  return (
+    <aside className="sidebar sidebar-desktop">
+      <SidebarContent {...props} pillLayoutId="sidebar-active-pill" />
     </aside>
   );
 }
@@ -142,6 +164,7 @@ export default function App() {
   const [user, setUser] = useState(null);
   const [authChecked, setAuthChecked] = useState(false);
   const [assistantOpen, setAssistantOpen] = useState(false);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [activePage, setActivePageState] = useState(() => {
     try {
       const params = new URLSearchParams(window.location.search);
@@ -158,7 +181,10 @@ export default function App() {
   });
 
   const setActivePage = useCallback((page) => {
-    setActivePageState(page);
+    setMobileNavOpen(false);
+    startTransition(() => {
+      setActivePageState(page);
+    });
     try {
       localStorage.setItem('elite_active_page', page);
       window.location.hash = page;
@@ -240,7 +266,13 @@ export default function App() {
 
   // Show Login Page if requested or not logged in
   if (!user || showLoginScreen) {
-    return <LoginPage onLogin={handleLogin} />;
+    return (
+      <MotionConfig reducedMotion="user">
+        <LazyMotion features={domAnimation}>
+          <LoginPage onLogin={handleLogin} />
+        </LazyMotion>
+      </MotionConfig>
+    );
   }
 
   const PAGE_MAP = {
@@ -285,171 +317,214 @@ export default function App() {
   const currentNav = NAV.find((n) => n.id === activePage) || { label: 'Practo Sales Engine', iconName: 'zap' };
 
   return (
-    <div className="app-layout">
-      <Sidebar
-        user={user}
-        activePage={activePage}
-        setActivePage={setActivePage}
-        onLogout={handleLogout}
-        onShowLogin={handleShowLogin}
-      />
+    <MotionConfig reducedMotion="user">
+      <LazyMotion features={domAnimation}>
+        <div className="app-layout">
+          <Sidebar
+            user={user}
+            activePage={activePage}
+            setActivePage={setActivePage}
+            onLogout={handleLogout}
+            onShowLogin={handleShowLogin}
+          />
 
-      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-        {/* Top Header Bar across all views */}
-        <header
-          className="no-print"
-          style={{
-            height: 62,
-            background: 'rgba(255, 255, 255, 0.92)',
-            backdropFilter: 'blur(12px)',
-            WebkitBackdropFilter: 'blur(12px)',
-            borderBottom: '1px solid #E2E8F0',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            padding: '0 28px',
-            position: 'sticky',
-            top: 0,
-            zIndex: 100,
-          }}
-        >
-          {/* Left: Active Breadcrumb */}
-          <div className="flex items-center gap-2.5">
-            <span
+          {/* Mobile Slide-Over Navigation Drawer */}
+          <AnimatePresence>
+            {mobileNavOpen && (
+              <>
+                <m.div
+                  className="mobile-drawer-backdrop"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.18 }}
+                  onClick={() => setMobileNavOpen(false)}
+                />
+                <m.aside
+                  className="mobile-drawer-panel sidebar"
+                  initial={{ x: '-100%' }}
+                  animate={{ x: 0 }}
+                  exit={{ x: '-100%' }}
+                  transition={SPRINGS.snappy}
+                >
+                  <SidebarContent
+                    user={user}
+                    activePage={activePage}
+                    setActivePage={setActivePage}
+                    onLogout={handleLogout}
+                    onShowLogin={handleShowLogin}
+                    pillLayoutId="mobile-sidebar-active-pill"
+                  />
+                </m.aside>
+              </>
+            )}
+          </AnimatePresence>
+
+          <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+            {/* Top Header Bar across all views */}
+            <header
+              className="no-print top-header-bar"
               style={{
-                width: 32,
-                height: 32,
-                borderRadius: 9,
-                background: '#EEF4FF',
-                color: '#1456FD',
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <EnterpriseIcon name={currentNav.iconName || 'zap'} size={16} />
-            </span>
-            <span style={{ fontWeight: 700, fontSize: 15, color: '#0F172A', letterSpacing: '-0.01em' }}>
-              {currentNav.label}
-            </span>
-          </div>
-
-          {/* Right: AI Assistant, Quick actions, notifications, status, user */}
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              className="btn btn-primary btn-sm"
-              style={{ borderRadius: 9999, padding: '6px 13px', fontSize: 12 }}
-              onClick={() => setAssistantOpen(true)}
-              title="Open NVIDIA Nemotron 3 Ultra AI Copilot"
-            >
-              <EnterpriseIcon name="zap" size={13} />
-              <span>Ask Nemotron AI</span>
-            </button>
-
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              style={{ borderRadius: 9999, padding: '6px 12px', fontSize: 12 }}
-              onClick={() => setActivePage('nemotron-browser')}
-              title="Open Nemotron Search & Web Browser"
-            >
-              <EnterpriseIcon name="globe" size={13} />
-              <span>AI Browser</span>
-            </button>
-
-            {/* Live Server Status Quick Link */}
-            <button
-              type="button"
-              onClick={() => setActivePage('status')}
-              style={{
+                height: 62,
+                background: 'rgba(255, 255, 255, 0.92)',
+                backdropFilter: 'blur(12px)',
+                WebkitBackdropFilter: 'blur(12px)',
+                borderBottom: '1px solid #E2E8F0',
                 display: 'flex',
                 alignItems: 'center',
-                gap: 6,
-                padding: '4px 10px',
-                borderRadius: 20,
-                background: '#F0FDF4',
-                border: '1px solid #BBF7D0',
-                fontSize: 11,
-                fontWeight: 700,
-                color: '#166534',
-                cursor: 'pointer',
+                justifyContent: 'space-between',
+                padding: '0 28px',
+                position: 'sticky',
+                top: 0,
+                zIndex: 100,
               }}
-              title="View Google AI Studio Style Server Health"
             >
-              <span style={{ width: 7, height: 7, borderRadius: '50%', background: '#10B981' }} />
-              <span>All Systems Operational</span>
-            </button>
-
-            {/* Interactive Notification Bell */}
-            <NotificationBell onNavigate={setActivePage} />
-
-            {/* User Avatar & Login Screen Switcher */}
-            <button
-              type="button"
-              onClick={handleShowLogin}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 8,
-                background: '#F8FAFC',
-                border: '1px solid #E2E8F0',
-                padding: '4px 10px',
-                borderRadius: 20,
-                cursor: 'pointer',
-                fontSize: 12,
-                fontWeight: 600,
-                color: '#334155',
-              }}
-              title="Click to Switch Account or view Login Screen"
-            >
-              <div
-                style={{
-                  width: 24,
-                  height: 24,
-                  borderRadius: '50%',
-                  background: 'linear-gradient(135deg, #1456FD, #0D9488)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  fontSize: 11,
-                  fontWeight: 800,
-                  color: '#FFFFFF',
-                }}
-              >
-                {(user?.name || 'U')[0].toUpperCase()}
+              {/* Left: Mobile Menu + Active Breadcrumb */}
+              <div className="flex items-center gap-2.5">
+                <button
+                  type="button"
+                  className="mobile-menu-btn"
+                  onClick={() => setMobileNavOpen(true)}
+                  aria-label="Open navigation menu"
+                >
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+                    <line x1="3" y1="6" x2="21" y2="6" />
+                    <line x1="3" y1="12" x2="21" y2="12" />
+                    <line x1="3" y1="18" x2="21" y2="18" />
+                  </svg>
+                </button>
+                <span
+                  style={{
+                    width: 32,
+                    height: 32,
+                    borderRadius: 9,
+                    background: '#EEF4FF',
+                    color: '#1456FD',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <EnterpriseIcon name={currentNav.iconName || 'zap'} size={16} />
+                </span>
+                <span style={{ fontWeight: 700, fontSize: 15, color: '#0F172A', letterSpacing: '-0.01em' }}>
+                  {currentNav.label}
+                </span>
               </div>
-              <span>{user?.name?.split(' ')[0] || 'User'}</span>
-              <span style={{ fontSize: 10, color: '#94A3B8' }}>🔒 Switch</span>
-            </button>
+
+              {/* Right: AI Assistant, Quick actions, notifications, status, user */}
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  style={{ borderRadius: 9999, padding: '6px 13px', fontSize: 12 }}
+                  onClick={() => setAssistantOpen(true)}
+                  title="Open NVIDIA Nemotron 3 Ultra AI Copilot"
+                >
+                  <EnterpriseIcon name="zap" size={13} />
+                  <span>Ask Nemotron AI</span>
+                </button>
+
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  style={{ borderRadius: 9999, padding: '6px 12px', fontSize: 12 }}
+                  onClick={() => setActivePage('nemotron-browser')}
+                  title="Open Nemotron Search & Web Browser"
+                >
+                  <EnterpriseIcon name="globe" size={13} />
+                  <span>AI Browser</span>
+                </button>
+
+                {/* Live Server Status Quick Link */}
+                <button
+                  type="button"
+                  onClick={() => setActivePage('status')}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    padding: '4px 10px',
+                    borderRadius: 20,
+                    background: '#F0FDF4',
+                    border: '1px solid #BBF7D0',
+                    fontSize: 11,
+                    fontWeight: 700,
+                    color: '#166534',
+                    cursor: 'pointer',
+                  }}
+                  title="View Google AI Studio Style Server Health"
+                >
+                  <span className="status-dot-pulse" style={{ width: 7, height: 7, borderRadius: '50%', background: '#10B981' }} />
+                  <span>All Systems Operational</span>
+                </button>
+
+                {/* Interactive Notification Bell */}
+                <NotificationBell onNavigate={setActivePage} />
+
+                {/* User Avatar & Login Screen Switcher */}
+                <button
+                  type="button"
+                  onClick={handleShowLogin}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 8,
+                    background: '#F8FAFC',
+                    border: '1px solid #E2E8F0',
+                    padding: '4px 10px',
+                    borderRadius: 20,
+                    cursor: 'pointer',
+                    fontSize: 12,
+                    fontWeight: 600,
+                    color: '#334155',
+                  }}
+                  title="Click to Switch Account or view Login Screen"
+                >
+                  <div
+                    style={{
+                      width: 24,
+                      height: 24,
+                      borderRadius: '50%',
+                      background: 'linear-gradient(135deg, #1456FD, #0D9488)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      fontSize: 11,
+                      fontWeight: 800,
+                      color: '#FFFFFF',
+                    }}
+                  >
+                    {(user?.name || 'U')[0].toUpperCase()}
+                  </div>
+                  <span>{user?.name?.split(' ')[0] || 'User'}</span>
+                  <span style={{ fontSize: 10, color: '#94A3B8' }}>🔒 Switch</span>
+                </button>
+              </div>
+            </header>
+
+            {/* Main Content Area */}
+            <main className="main-content" style={{ flex: 1, padding: 28, overflowY: 'auto' }}>
+              <ErrorBoundary key={activePage}>
+                <Suspense fallback={<ModuleSkeleton />}>
+                  <PageTransition pageKey={activePage}>
+                    {PAGE_MAP[activePage] || <DashboardPage onOpenAssistant={openAssistant} />}
+                  </PageTransition>
+                </Suspense>
+              </ErrorBoundary>
+            </main>
           </div>
-        </header>
 
-        {/* Main Content Area */}
-        <main className="main-content" style={{ flex: 1, padding: 28, overflowY: 'auto' }}>
-          <ErrorBoundary key={activePage}>
-            <Suspense
-              fallback={(
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 320, gap: 12 }}>
-                  <div className="spinner" style={{ width: 28, height: 28 }} />
-                  <span className="text-sm text-secondary">Loading module...</span>
-                </div>
-              )}
-            >
-              {PAGE_MAP[activePage] || <DashboardPage onOpenAssistant={openAssistant} />}
-            </Suspense>
-          </ErrorBoundary>
-        </main>
-      </div>
-
-      {/* Global NVIDIA Nemotron 3 Ultra Copilot across ALL pages */}
-      <GlobalAiAssistant
-        isOpen={assistantOpen}
-        onClose={() => setAssistantOpen(false)}
-        activePage={activePage}
-        pageLabel={currentNav.label}
-        onOpenBrowser={() => setActivePage('nemotron-browser')}
-      />
-    </div>
+          {/* Global NVIDIA Nemotron 3 Ultra Copilot across ALL pages */}
+          <GlobalAiAssistant
+            isOpen={assistantOpen}
+            onClose={() => setAssistantOpen(false)}
+            activePage={activePage}
+            pageLabel={currentNav.label}
+            onOpenBrowser={() => setActivePage('nemotron-browser')}
+          />
+        </div>
+      </LazyMotion>
+    </MotionConfig>
   );
 }

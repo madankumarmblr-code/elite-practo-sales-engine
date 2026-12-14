@@ -1,7 +1,10 @@
 import React, { useState, useEffect } from 'react';
+import { m } from 'motion/react';
 import { api } from '../api/client.js';
 import { EnterpriseIcon } from '../components/EnterpriseIcon.jsx';
 import AiPageBanner from '../components/AiPageBanner.jsx';
+import Tilt3DCard from '../components/Tilt3DCard.jsx';
+import { AnimatedNumber, ModuleSkeleton, StaggerGroup, StaggerItem, SPRINGS } from '../components/MotionPrimitives.jsx';
 
 export default function DashboardPage({ onOpenAssistant }) {
   const [stats, setStats] = useState(null);
@@ -24,12 +27,7 @@ export default function DashboardPage({ onOpenAssistant }) {
   }, []);
 
   if (loading) {
-    return (
-      <div className="fade-in" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 320, flexDirection: 'column', gap: 16 }}>
-        <div className="spinner" />
-        <p className="text-muted">Loading executive pipeline...</p>
-      </div>
-    );
+    return <ModuleSkeleton />;
   }
 
   const leads = stats?.leads || {};
@@ -141,55 +139,53 @@ export default function DashboardPage({ onOpenAssistant }) {
       />
 
       {/* Hero KPI Strip */}
-      <div className="grid-4 mb-6">
+      <StaggerGroup className="grid-4 mb-6">
         {statCards.map((card) => (
-          <div
-            key={card.label}
-            className="card"
-            style={{ padding: '18px 20px', display: 'flex', flexDirection: 'column', gap: 10 }}
-          >
-            <div className="flex items-center justify-between">
-              <div
-                style={{
-                  width: 38,
-                  height: 38,
-                  borderRadius: 12,
-                  background: card.soft,
-                  color: card.color,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <EnterpriseIcon name={card.iconName} size={18} />
+          <StaggerItem key={card.label}>
+            <Tilt3DCard maxTilt={3} className="card" style={{ padding: '18px 20px', display: 'flex', flexDirection: 'column', gap: 10, height: '100%' }}>
+              <div className="flex items-center justify-between">
+                <div
+                  style={{
+                    width: 38,
+                    height: 38,
+                    borderRadius: 12,
+                    background: card.soft,
+                    color: card.color,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <EnterpriseIcon name={card.iconName} size={18} />
+                </div>
+                <span
+                  style={{
+                    padding: '4px 10px',
+                    borderRadius: 9999,
+                    background: card.trendBg,
+                    color: card.trendFg,
+                    fontSize: 11,
+                    fontWeight: 700,
+                  }}
+                >
+                  {card.trend}
+                </span>
               </div>
-              <span
-                style={{
-                  padding: '4px 10px',
-                  borderRadius: 9999,
-                  background: card.trendBg,
-                  color: card.trendFg,
-                  fontSize: 11,
-                  fontWeight: 700,
-                }}
-              >
-                {card.trend}
-              </span>
-            </div>
 
-            <div>
-              <div style={{ fontSize: 30, fontWeight: 800, color: card.color, lineHeight: 1.1, letterSpacing: '-0.02em' }}>
-                {card.value}
+              <div>
+                <div className="mono-metric" style={{ fontSize: 30, fontWeight: 800, color: card.color, lineHeight: 1.1, letterSpacing: '-0.02em' }}>
+                  <AnimatedNumber value={card.value} />
+                </div>
+                <div style={{ fontSize: 13.5, fontWeight: 600, color: '#0F172A', marginTop: 4 }}>
+                  {card.label}
+                </div>
               </div>
-              <div style={{ fontSize: 13.5, fontWeight: 600, color: '#0F172A', marginTop: 4 }}>
-                {card.label}
-              </div>
-            </div>
 
-            <div className="text-xs text-muted">{card.delta}</div>
-          </div>
+              <div className="text-xs text-muted">{card.delta}</div>
+            </Tilt3DCard>
+          </StaggerItem>
         ))}
-      </div>
+      </StaggerGroup>
 
       {/* Bento Grid */}
       <div className="grid-2" style={{ alignItems: 'stretch', gap: 20 }}>
@@ -234,13 +230,16 @@ export default function DashboardPage({ onOpenAssistant }) {
                       </span>
                     </div>
                     <div style={{ height: 8, background: '#F1F5F9', borderRadius: 9999, overflow: 'hidden' }}>
-                      <div
+                      <m.div
+                        initial={{ scaleX: 0 }}
+                        animate={{ scaleX: 1 }}
+                        transition={{ duration: 0.55, ease: SPRINGS.easeOut }}
                         style={{
                           width: `${pct}%`,
                           height: '100%',
                           background: color,
                           borderRadius: 9999,
-                          transition: 'width 0.5s ease',
+                          transformOrigin: 'left',
                         }}
                       />
                     </div>
@@ -265,8 +264,10 @@ export default function DashboardPage({ onOpenAssistant }) {
                   { name: 'Meta WhatsApp Cloud API', iconName: 'message', desc: 'Verified Template & Proposal Delivery', badge: 'Connected' },
                   { name: 'SQLite + Blob Persistence', iconName: 'database', desc: `${health?.counts?.leads ?? 0} leads tracked`, badge: health?.db?.connected ? 'Connected' : 'Ready' },
                 ].map((item) => (
-                  <div
+                  <m.div
                     key={item.name}
+                    whileHover={{ y: -1, borderColor: '#CBD5E1' }}
+                    transition={{ duration: 0.14 }}
                     className="flex items-center gap-3"
                     style={{
                       padding: '10px 14px',
@@ -307,10 +308,10 @@ export default function DashboardPage({ onOpenAssistant }) {
                         fontWeight: 700,
                       }}
                     >
-                      <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#10B981' }} />
+                      <span className="status-dot-pulse" style={{ width: 6, height: 6, borderRadius: '50%', background: '#10B981' }} />
                       {item.badge}
                     </span>
-                  </div>
+                  </m.div>
                 ))}
               </div>
             )}

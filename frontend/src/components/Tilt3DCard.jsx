@@ -1,8 +1,8 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef } from 'react';
 
 /**
- * Interactive 3D perspective card (figma-3d-transforms pattern: perspective on scene,
- * rotateX/rotateY + specular depth on hover, disabled under prefers-reduced-motion).
+ * Interactive 3D perspective card driven via rAF + CSS custom properties so hover
+ * tilt and specular sheen run at 60/120fps without triggering React re-renders.
  */
 export default function Tilt3DCard({
   children,
@@ -12,7 +12,12 @@ export default function Tilt3DCard({
   onClick,
 }) {
   const cardRef = useRef(null);
-  const [pose, setPose] = useState({ rx: 0, ry: 0, gx: 50, gy: 50, active: false });
+  const sheenRef = useRef(null);
+  const rafRef = useRef(0);
+
+  useEffect(() => () => {
+    if (rafRef.current) cancelAnimationFrame(rafRef.current);
+  }, []);
 
   function handleMove(e) {
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) return;
@@ -20,15 +25,32 @@ export default function Tilt3DCard({
     if (!el) return;
     const rect = el.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
-    const px = (e.clientX - rect.left) / rect.width;
-    const py = (e.clientY - rect.top) / rect.height;
+
+    const px = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+    const py = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
     const ry = (px - 0.5) * 2 * maxTilt;
     const rx = -(py - 0.5) * 2 * maxTilt;
-    setPose({ rx, ry, gx: px * 100, gy: py * 100, active: true });
+
+    if (rafRef.current) cancelAnimationFrame(rafRef.current);
+    rafRef.current = requestAnimationFrame(() => {
+      el.style.transform = `rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg) translateZ(6px)`;
+      el.style.boxShadow = '0 22px 44px -16px rgba(15, 23, 42, 0.22)';
+      if (sheenRef.current) {
+        sheenRef.current.style.opacity = '1';
+        sheenRef.current.style.background = `radial-gradient(circle at ${(px * 100).toFixed(1)}% ${(py * 100).toFixed(1)}%, rgba(56, 189, 248, 0.14), transparent 55%)`;
+      }
+    });
   }
 
   function handleLeave() {
-    setPose({ rx: 0, ry: 0, gx: 50, gy: 50, active: false });
+    if (rafRef.current) cancelAnimationFrame(rafRef.current);
+    const el = cardRef.current;
+    if (!el) return;
+    el.style.transform = 'rotateX(0deg) rotateY(0deg) translateZ(0px)';
+    el.style.boxShadow = '0 4px 16px -4px rgba(15, 23, 42, 0.08)';
+    if (sheenRef.current) {
+      sheenRef.current.style.opacity = '0';
+    }
   }
 
   return (
@@ -41,25 +63,21 @@ export default function Tilt3DCard({
         className={`card-3d ${className}`}
         style={{
           position: 'relative',
-          transform: pose.active
-            ? `rotateX(${pose.rx.toFixed(2)}deg) rotateY(${pose.ry.toFixed(2)}deg) translateZ(6px)`
-            : 'rotateX(0deg) rotateY(0deg) translateZ(0px)',
-          boxShadow: pose.active
-            ? '0 22px 44px -16px rgba(15, 23, 42, 0.22)'
-            : '0 4px 16px -4px rgba(15, 23, 42, 0.08)',
+          transform: 'rotateX(0deg) rotateY(0deg) translateZ(0px)',
+          boxShadow: '0 4px 16px -4px rgba(15, 23, 42, 0.08)',
           ...style,
         }}
       >
         <div
+          ref={sheenRef}
           aria-hidden="true"
           style={{
             position: 'absolute',
             inset: 0,
             pointerEvents: 'none',
             borderRadius: 'inherit',
-            opacity: pose.active ? 1 : 0,
+            opacity: 0,
             transition: 'opacity 0.22s ease',
-            background: `radial-gradient(circle at ${pose.gx}% ${pose.gy}%, rgba(56, 189, 248, 0.14), transparent 55%)`,
           }}
         />
         {children}

@@ -131,6 +131,7 @@ class SqliteShim {
       }
       this.rawDb = new this.SQL.Database(buffer);
       this.pragma('foreign_keys = ON');
+      ensureSchema(this);
       this._persist();
       return true;
     } catch (err) {
@@ -694,80 +695,86 @@ ensureColumn('call_logs', 'doctor_intent', "TEXT DEFAULT ''");
 ensureColumn('call_logs', 'audio_url', "TEXT DEFAULT ''");
 ensureColumn('commercial_proposals', 'status', "TEXT DEFAULT 'pending_approval'");
 
-// Lead categorization, product line, follow-up & sheet sync columns
-ensureColumn('leads', 'category', "TEXT DEFAULT 'General'");
-ensureColumn('leads', 'product_line', "TEXT DEFAULT ''");
-ensureColumn('leads', 'follow_up_at', "TEXT DEFAULT ''");
-ensureColumn('leads', 'order_id', "TEXT DEFAULT ''");
-ensureColumn('leads', 'sheet_id', "TEXT DEFAULT ''");
+function ensureSchema(targetDb = db) {
+  const addCol = (table, column, def) => {
+    try {
+      const cols = targetDb.prepare(`PRAGMA table_info(${table})`).all();
+      if (!cols.some((c) => c.name === column)) {
+        targetDb.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${def}`);
+      }
+    } catch { /* ignore */ }
+  };
 
-// User-level alert & reminder routing columns
-ensureColumn('users', 'slack_user_id', "TEXT DEFAULT ''");
-ensureColumn('users', 'whatsapp_number', "TEXT DEFAULT ''");
-ensureColumn('users', 'gmail_email', "TEXT DEFAULT ''");
+  targetDb.exec(`
+    CREATE TABLE IF NOT EXISTS user_google_sheets (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      owner_user_id TEXT DEFAULT '',
+      owner_name TEXT DEFAULT 'Unassigned',
+      order_id TEXT DEFAULT '',
+      sheet_url TEXT NOT NULL,
+      category_default TEXT DEFAULT 'General',
+      auto_sync INTEGER DEFAULT 1,
+      column_map TEXT DEFAULT '{}',
+      last_synced_at TEXT DEFAULT '',
+      row_count INTEGER DEFAULT 0,
+      last_error TEXT DEFAULT '',
+      cached_rows TEXT DEFAULT '[]',
+      created_by TEXT DEFAULT '',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_user_sheets_owner ON user_google_sheets(owner_user_id, owner_name);
 
-// Order/Name/User-wise Google Sheets, User Reminders & SuperAdmin AI Dev Fixer tables
-db.exec(`
-  CREATE TABLE IF NOT EXISTS user_google_sheets (
-    id TEXT PRIMARY KEY,
-    name TEXT NOT NULL,
-    owner_user_id TEXT DEFAULT '',
-    owner_name TEXT DEFAULT 'Unassigned',
-    order_id TEXT DEFAULT '',
-    sheet_url TEXT NOT NULL,
-    category_default TEXT DEFAULT 'General',
-    auto_sync INTEGER DEFAULT 1,
-    column_map TEXT DEFAULT '{}',
-    last_synced_at TEXT DEFAULT '',
-    row_count INTEGER DEFAULT 0,
-    last_error TEXT DEFAULT '',
-    cached_rows TEXT DEFAULT '[]',
-    created_by TEXT DEFAULT '',
-    created_at TEXT NOT NULL,
-    updated_at TEXT NOT NULL
-  );
+    CREATE TABLE IF NOT EXISTS user_reminders (
+      id TEXT PRIMARY KEY,
+      user_id TEXT DEFAULT '',
+      user_name TEXT DEFAULT 'Unassigned',
+      lead_id TEXT DEFAULT '',
+      order_id TEXT DEFAULT '',
+      title TEXT NOT NULL,
+      message TEXT DEFAULT '',
+      category TEXT DEFAULT 'Follow-Up',
+      pipeline_stage TEXT DEFAULT '',
+      product_line TEXT DEFAULT '',
+      due_at TEXT NOT NULL,
+      channels TEXT DEFAULT '["in_app"]',
+      status TEXT DEFAULT 'pending',
+      sent_channels TEXT DEFAULT '[]',
+      last_sent_at TEXT DEFAULT '',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_reminders_due ON user_reminders(status, due_at);
+    CREATE INDEX IF NOT EXISTS idx_reminders_user ON user_reminders(user_id, user_name);
 
-  CREATE INDEX IF NOT EXISTS idx_user_sheets_owner ON user_google_sheets(owner_user_id, owner_name);
+    CREATE TABLE IF NOT EXISTS dev_fixer_runs (
+      id TEXT PRIMARY KEY,
+      actor_id TEXT DEFAULT '',
+      actor_name TEXT DEFAULT 'SuperAdmin',
+      kind TEXT DEFAULT 'bug_fix',
+      title TEXT NOT NULL,
+      prompt TEXT NOT NULL,
+      status TEXT DEFAULT 'analyzed',
+      target_files TEXT DEFAULT '[]',
+      analysis TEXT DEFAULT '',
+      patch_preview TEXT DEFAULT '',
+      test_results TEXT DEFAULT '{}',
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_dev_fixer_created ON dev_fixer_runs(created_at);
+  `);
 
-  CREATE TABLE IF NOT EXISTS user_reminders (
-    id TEXT PRIMARY KEY,
-    user_id TEXT DEFAULT '',
-    user_name TEXT DEFAULT 'Unassigned',
-    lead_id TEXT DEFAULT '',
-    order_id TEXT DEFAULT '',
-    title TEXT NOT NULL,
-    message TEXT DEFAULT '',
-    category TEXT DEFAULT 'Follow-Up',
-    pipeline_stage TEXT DEFAULT '',
-    product_line TEXT DEFAULT '',
-    due_at TEXT NOT NULL,
-    channels TEXT DEFAULT '["in_app"]',
-    status TEXT DEFAULT 'pending',
-    sent_channels TEXT DEFAULT '[]',
-    last_sent_at TEXT DEFAULT '',
-    created_at TEXT NOT NULL,
-    updated_at TEXT NOT NULL
-  );
+  addCol('leads', 'category', "TEXT DEFAULT 'General'");
+  addCol('leads', 'product_line', "TEXT DEFAULT ''");
+  addCol('leads', 'follow_up_at', "TEXT DEFAULT ''");
+  addCol('leads', 'order_id', "TEXT DEFAULT ''");
+  addCol('leads', 'sheet_id', "TEXT DEFAULT ''");
+  addCol('users', 'slack_user_id', "TEXT DEFAULT ''");
+  addCol('users', 'whatsapp_number', "TEXT DEFAULT ''");
+  addCol('users', 'gmail_email', "TEXT DEFAULT ''");
+}
 
-  CREATE INDEX IF NOT EXISTS idx_reminders_due ON user_reminders(status, due_at);
-  CREATE INDEX IF NOT EXISTS idx_reminders_user ON user_reminders(user_id, user_name);
-
-  CREATE TABLE IF NOT EXISTS dev_fixer_runs (
-    id TEXT PRIMARY KEY,
-    actor_id TEXT DEFAULT '',
-    actor_name TEXT DEFAULT 'SuperAdmin',
-    kind TEXT DEFAULT 'bug_fix',
-    title TEXT NOT NULL,
-    prompt TEXT NOT NULL,
-    status TEXT DEFAULT 'analyzed',
-    target_files TEXT DEFAULT '[]',
-    analysis TEXT DEFAULT '',
-    patch_preview TEXT DEFAULT '',
-    test_results TEXT DEFAULT '{}',
-    created_at TEXT NOT NULL
-  );
-
-  CREATE INDEX IF NOT EXISTS idx_dev_fixer_created ON dev_fixer_runs(created_at);
-`);
+ensureSchema(db);
 
 export default db;

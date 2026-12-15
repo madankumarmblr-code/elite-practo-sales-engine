@@ -54,6 +54,7 @@ export async function persistDurableDbNow({ force = false } = {}) {
       access: 'private',
       token: BLOB_TOKEN,
       addRandomSuffix: false,
+      allowOverwrite: true,
     });
     lastPersisted = new Date().toISOString();
     lastPersistHash = hash;
@@ -77,12 +78,12 @@ export async function restoreFromBlobIfEmpty() {
   }
 
   try {
-    const { list, download } = await import('@vercel/blob');
-    const { blobs } = await list({ prefix: BLOB_PATHNAME, token: BLOB_TOKEN, limit: 1 });
-    if (!blobs.length) return false;
+    const { get } = await import('@vercel/blob');
+    const blobRes = await get(BLOB_PATHNAME, { access: 'private', token: BLOB_TOKEN });
+    if (!blobRes || !blobRes.stream) return false;
 
-    const res = await download(blobs[0].downloadUrl);
-    const buf = Buffer.from(await res.arrayBuffer());
+    const buf = Buffer.from(await new Response(blobRes.stream).arrayBuffer());
+    if (!buf || buf.length === 0) return false;
     fs.writeFileSync(DB_FILE, buf);
 
     // CRITICAL: Reload in-memory database instance so active queries reflect restored state
@@ -92,7 +93,7 @@ export async function restoreFromBlobIfEmpty() {
       db.reloadFromFile();
     }
 
-    logEvent({ type: 'info', category: 'db', message: 'DB restored from Vercel Blob', detail: blobs[0].downloadUrl });
+    logEvent({ type: 'info', category: 'db', message: 'DB restored from Vercel Blob', detail: blobRes.blob?.url || BLOB_PATHNAME });
     return true;
   } catch (err) {
     logEvent({ type: 'warn', category: 'db', message: 'DB restore from Blob failed', detail: err.message });

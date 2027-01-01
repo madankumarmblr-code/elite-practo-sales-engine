@@ -75,16 +75,36 @@ await test('UFR classification exact buckets', () => {
   assert.strictEqual(classifyUfr('2027-01-01', now).bucket, 'Expired');
 });
 
-await test('Muse Sheet Automation + 15-day SOP check + Prime exemption', async () => {
+await test('Muse Sheet Automation + 15-day SOP check + Prime exemption + exact defaults', async () => {
   const csv = [
     'Fab ID,Clinic Name,City,Zone,Speciality,Slot,MRR,Stage,Agenda',
-    'FAB101,Test Clinic One,Bangalore,Indiranagar,Dentistry,1,12000,Demo Completed,Demo',
-    'FAB101,Test Clinic One,Bangalore,Indiranagar,Dentistry,1,12000,Demo Completed,Demo',
+    'FAB101,Test Clinic One,Bangalore,Bangalore City,General Physician,1st,12000,Demo,Demo Done',
+    'FAB101,Test Clinic One,Bangalore,Bangalore City,General Physician,1st,12000,Demo,Demo Done',
+    'FAB102,Zero MRR Clinic,Bangalore,Indiranagar,Dentistry,2nd,0,Demo,Demo Done',
   ].join('\n');
-  const res = await runSheetAutomation({ csvText: csv, mode: 'opp_and_call', actorName: 'Tester' });
-  assert.strictEqual(res.createdOpps, 1);
+  const res = await runSheetAutomation({ csvText: csv, mode: 'opp_and_call', actorName: 'Madan Kumar M' });
+  assert.strictEqual(res.totalRows, 3);
+  assert.strictEqual(res.createdOpps, 2);
   assert.strictEqual(res.skippedSop, 1);
-  assert.strictEqual(res.loggedCalls, 1);
+  assert.strictEqual(res.loggedCalls, 2);
+  assert.strictEqual(res.kycIncomplete, 3);
+  assert.strictEqual(res.remaining, 0);
+  const firstOpp = db.prepare("SELECT * FROM opportunities WHERE fab_id='FAB101' LIMIT 1").get();
+  assert.strictEqual(firstOpp.slot_position, 'Reach 1st Slot');
+  assert.strictEqual(firstOpp.zone, 'Bangalore-Cityinventory');
+  assert.strictEqual(firstOpp.stage, 'Demo Completed');
+  assert.strictEqual(firstOpp.interest_score, 10);
+  assert.strictEqual(firstOpp.video_shoot_by, 'Doctor');
+  assert.strictEqual(firstOpp.pipeline, 'No');
+  const firstCall = db.prepare("SELECT * FROM call_logs WHERE fab_id='FAB101' LIMIT 1").get();
+  assert.strictEqual(firstCall.product, 'Reach Hunting');
+  assert.strictEqual(firstCall.agenda, 'Demo');
+  assert.strictEqual(firstCall.comments, 'Done');
+  const sopBlockedRow = res.sampleResults.find((r) => r.status === 'SOP-Blocked');
+  assert.ok(sopBlockedRow, 'Expected SOP-Blocked row');
+  assert.strictEqual(sopBlockedRow.oppCreatedDone, 'No');
+  assert.strictEqual(sopBlockedRow.callLogDone, 'No');
+  assert.ok(sopBlockedRow.daysRemaining > 0 && sopBlockedRow.existingCreatedBy === 'Madan Kumar M');
   const primeCheck = checkSopEligibility({ fabId: 'FAB101', clinicName: 'Test Clinic One', product: 'Prime' });
   assert.strictEqual(primeCheck.eligible, true);
   const stopped = requestStopMuseRun(res.runId);

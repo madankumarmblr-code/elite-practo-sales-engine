@@ -1,7 +1,39 @@
 import { nanoid } from 'nanoid';
 import db from '../db/db.js';
 import { getBantuSettingsInternal } from './bantuSettingsService.js';
-import { checkSopEligibility, getUfrDashboard } from './ufrAndRoiService.js';
+import { checkSopEligibility, getUfrDashboard, clinicNamesMatch } from './ufrAndRoiService.js';
+
+function formatSlotLabel(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return 'Reach 1st Slot';
+  if (/^1(st)?$/i.test(s)) return 'Reach 1st Slot';
+  if (/^2(nd)?$/i.test(s)) return 'Reach 2nd Slot';
+  if (/^3(rd)?$/i.test(s)) return 'Reach 3rd Slot';
+  if (/^\d+$/.test(s)) return `Reach ${s}th Slot`;
+  return s;
+}
+
+function normalizeZone(city, zone) {
+  const z = String(zone || '').trim();
+  const c = String(city || '').trim();
+  if (/^bangalore\s*city$/i.test(z)) return 'Bangalore-Cityinventory';
+  if (c && z && z.toLowerCase() === `${c.toLowerCase()} city`) return `${c}-Cityinventory`;
+  return z;
+}
+
+function normalizeStage(rawStage, defaultStage = 'Demo Completed') {
+  const s = String(rawStage || '').trim();
+  if (!s) return defaultStage;
+  if (/^demo$/i.test(s) || /^demo\s*done$/i.test(s)) return 'Demo Completed';
+  return s;
+}
+
+function normalizeAgenda(rawAgenda, defaultAgenda = 'Demo') {
+  const s = String(rawAgenda || '').trim();
+  if (!s) return defaultAgenda;
+  if (/^demo\s*done$/i.test(s)) return 'Demo';
+  return s;
+}
 import { listSlotBlocks } from './slotBlockingEngine.js';
 import { logEvent } from './logger.js';
 import { nemotronChat, getNvidiaCredentials } from './aiAssist.js';
@@ -318,6 +350,10 @@ export async function runSheetAutomation({
   const idxAgenda = colIdx('agenda');
   const idxOppDone = colIdx('opportunity created done', 'opp done');
   const idxCallDone = colIdx('call log done', 'call done');
+  const idxPhone = colIdx('phone', 'mobile');
+  const idxEmail = colIdx('email');
+  const idxAddr = colIdx('address', 'pin', 'pincode');
+  const idxProduct = colIdx('product');
 
   const dataRows = lines.slice(1).map((ln) => parseCsvLine(ln));
   const nowIso = new Date().toISOString();
@@ -345,6 +381,7 @@ export async function runSheetAutomation({
   let loggedCalls = Number(run.logged_calls) || 0;
   let skippedSop = Number(run.skipped_sop) || 0;
   let skippedMismatch = Number(run.skipped_mismatch) || 0;
+  let kycIncomplete = 0;
   let errorsCount = Number(run.errors_count) || 0;
   const results = [];
   let stopped = false;
@@ -361,82 +398,130 @@ export async function runSheetAutomation({
     const fabId = idxFab >= 0 ? (row[idxFab] || '').trim() : '';
     const clinicName = idxClinic >= 0 ? (row[idxClinic] || '').trim() : '';
     const city = idxCity >= 0 ? (row[idxCity] || '').trim() : '';
-    const zone = idxZone >= 0 ? (row[idxZone] || '').trim() : '';
+    const zone = normalizeZone(city, idxZone >= 0 ? (row[idxZone] || '').trim() : '');
     const keyword = idxSpec >= 0 ? (row[idxSpec] || '').trim() : '';
-    const slot = idxSlot >= 0 ? (row[idxSlot] || '1').trim() : '1';
-    const mrr = idxMrr >= 0 ? Number(String(row[idxMrr] || '0').replace(/[,₹\s]/g, '')) || 0 : 0;
-    const stage = idxStage >= 0 && row[idxStage] ? row[idxStage].trim() : settings.opp_default_stage;
-    const agenda = idxAgenda >= 0 && row[idxAgenda] ? row[idxAgenda].trim() : settings.call_default_agenda;
+    const slotLabel = formatSlotLabel(idxSlot >= 0 ? (row[idxSlot] || '1').trim() : '1');
+    const mrr = idxMrr >= 0 ? (Math.round(Number(String(row[idxMrr] || '0').replace(/[,₹\s]/g, ''))) || 0) : 0;
+    const rawStage = idxStage >= 0 ? row[idxStage] : '';
+    const stage = normalizeStage(rawStage, settings.opp_default_stage);
+    const callStage = rawStage && String(rawStage).trim() ? String(rawStage).trim() : stage;
+    const agenda = normalizeAgenda(idxAgenda >= 0 ? row[idxAgenda] : '', settings.call_default_agenda);
+    const product = (idxProduct >= 0 && row[idxProduct]?.trim()) ? row[idxProduct].trim() : settings.opp_default_product;
     const oppAlreadyDone = idxOppDone >= 0 && /^(yes|done|true|1)$/i.test((row[idxOppDone] || '').trim());
     const callAlreadyDone = idxCallDone >= 0 && /^(yes|done|true|1)$/i.test((row[idxCallDone] || '').trim());
+    const hasPhone = idxPhone >= 0 && Boolean((row[idxPhone] || '').trim());
+    const hasEmail = idxEmail >= 0 && Boolean((row[idxEmail] || '').trim());
+    const hasAddr = idxAddr >= 0 && Boolean((row[idxAddr] || '').trim());
+    const missingKycFields = [];
+    if (!hasPhone) missingKycFields.push('phone');
+    if (!hasEmail) missingKycFields.push('email');
+    if (!hasAddr) missingKycFields.push('address/PIN');
 
     processed++;
 
     if (!clinicName && !fabId) {
       skippedMismatch++;
-      results.push({ row: i + 2, fabId, clinicName, status: 'SKIPPED', reason: 'Missing Fab ID and Clinic Name' });
+      results.push({
+        row: i + 2, fabId, clinicName, city, zone, keyword, slot: slotLabel, mrr, stage,
+        oppCreatedDone: 'No', callLogDone: 'No',
+        status: 'Mismatch / No Match',
+        reason: 'Missing Fab ID and Clinic Name',
+        existingStage: '', existingCreatedDate: '', existingCreatedBy: '', daysRemaining: 0,
+      });
     } else {
-      // Name verification against existing CRM record for this Fab ID if present
+      // Name verification against existing CRM record for this Fab ID / Practice ID if present
       if (fabId) {
         const existingLead = db.prepare('SELECT name, clinic_name FROM leads WHERE id = ? OR order_id = ? LIMIT 1').get(fabId, fabId);
         const existingOpp = db.prepare('SELECT clinic_name FROM opportunities WHERE fab_id = ? LIMIT 1').get(fabId);
         const refName = existingOpp?.clinic_name || existingLead?.clinic_name || existingLead?.name || '';
-        if (refName && clinicName && !refName.toLowerCase().includes(clinicName.toLowerCase().slice(0, 6)) && !clinicName.toLowerCase().includes(refName.toLowerCase().slice(0, 6))) {
+        if (refName && clinicName && !clinicNamesMatch(refName, clinicName)) {
           skippedMismatch++;
-          results.push({ row: i + 2, fabId, clinicName, status: 'NAME_MISMATCH', reason: `Sheet "${clinicName}" vs CRM "${refName}"` });
+          results.push({
+            row: i + 2, fabId, clinicName, city, zone, keyword, slot: slotLabel, mrr, stage,
+            oppCreatedDone: 'No', callLogDone: 'No',
+            status: 'Mismatch / No Match',
+            reason: `Name mismatch: sheet "${clinicName}" vs CRM "${refName}"`,
+            existingStage: '', existingCreatedDate: '', existingCreatedBy: '', daysRemaining: 0,
+          });
           db.prepare('UPDATE muse_runs SET processed_rows=?, skipped_mismatch=?, checkpoint_index=? WHERE id=?').run(processed, skippedMismatch, i + 1, runId);
           continue;
         }
       }
 
-      const product = settings.opp_default_product;
       const sop = checkSopEligibility({ fabId, clinicName, product });
       const ts = new Date().toISOString();
       let oppId = '';
+      let oppCreatedDone = oppAlreadyDone ? 'Yes' : 'No';
+      let callLogDone = callAlreadyDone ? 'Yes' : 'No';
       let rowStatus = 'OK';
       let reason = '';
+
+      if (missingKycFields.length > 0) {
+        kycIncomplete++;
+      }
 
       try {
         if ((mode === 'opp_and_call' || mode === 'opp_only' || mode === 'ufr_renewal' || mode === 'slot_opening') && !oppAlreadyDone) {
           if (!sop.eligible) {
             skippedSop++;
-            rowStatus = 'SOP_SKIPPED';
+            rowStatus = 'SOP-Blocked';
             reason = sop.reason;
           } else {
             oppId = nanoid();
+            const kycNote = missingKycFields.length ? `KYC pending (missing: ${missingKycFields.join(', ')}; never invented)` : 'KYC present';
             db.prepare(
               `INSERT INTO opportunities (
                 id, fab_id, clinic_name, product, slot_position, city, zone, keyword, mrr,
                 stage, interest_score, video_shoot_by, pipeline, source, owner_name,
-                sop_checked_at, created_by, created_at, updated_at
-              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+                sop_checked_at, comments, created_by, created_at, updated_at
+              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
             ).run(
-              oppId, fabId, clinicName || `Fab-${fabId}`, product, slot, city, zone, keyword, mrr,
+              oppId, fabId, clinicName || `Fab-${fabId}`, product, slotLabel, city, zone, keyword, mrr,
               stage, Number(settings.opp_default_interest) || 10, settings.opp_default_video_by,
               settings.opp_default_pipeline, settings.opp_default_source, actorName,
-              ts, actorName, ts, ts
+              ts, kycNote, actorName, ts, ts
             );
             createdOpps++;
+            oppCreatedDone = 'Yes';
+            if (missingKycFields.length > 0) reason = kycNote;
           }
         }
 
-        if ((mode === 'opp_and_call' || mode === 'call_only') && !callAlreadyDone && rowStatus !== 'SOP_SKIPPED') {
+        // Call Log defaults: Product Pitched = Reach Hunting (separate from Opp's Reach Spotlight), MRR 0 accepted
+        if ((mode === 'opp_and_call' || mode === 'call_only') && !callAlreadyDone && rowStatus !== 'SOP-Blocked') {
           db.prepare(
             `INSERT INTO call_logs (
               id, fab_id, opportunity_id, clinic_name, product, call_type, agenda, stage,
               mrr, pipeline, comments, status, direction, created_by, created_at, updated_at
             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'completed', 'outbound', ?, ?, ?)`
           ).run(
-            nanoid(), fabId, oppId, clinicName || `Fab-${fabId}`, product,
-            settings.call_default_type, agenda, stage, mrr,
+            nanoid(), fabId, oppId, clinicName || `Fab-${fabId}`, settings.call_default_source || 'Reach Hunting',
+            settings.call_default_type, agenda, callStage, mrr,
             settings.call_default_pipeline, settings.call_default_comments, actorName, ts, ts
           );
           loggedCalls++;
+          callLogDone = 'Yes';
         }
-        results.push({ row: i + 2, fabId, clinicName, status: rowStatus, reason: reason || 'Processed', oppId });
+        results.push({
+          row: i + 2, fabId, clinicName, city, zone, keyword, slot: slotLabel, mrr, stage,
+          oppCreatedDone, callLogDone,
+          status: rowStatus,
+          reason: reason || (rowStatus === 'OK' ? 'Processed' : ''),
+          existingStage: sop.existingStage || '',
+          existingCreatedDate: sop.existingCreatedDate ? sop.existingCreatedDate.slice(0, 10) : '',
+          existingCreatedBy: sop.existingCreatedBy || '',
+          daysRemaining: sop.daysRemaining || 0,
+          oppId,
+        });
       } catch (err) {
         errorsCount++;
-        results.push({ row: i + 2, fabId, clinicName, status: 'ERROR', reason: err.message });
+        results.push({
+          row: i + 2, fabId, clinicName, city, zone, keyword, slot: slotLabel, mrr, stage,
+          oppCreatedDone, callLogDone,
+          status: 'Error',
+          reason: err.message,
+          existingStage: '', existingCreatedDate: '', existingCreatedBy: '', daysRemaining: 0,
+        });
       }
     }
 
@@ -448,17 +533,20 @@ export async function runSheetAutomation({
 
   const finalStatus = stopped ? 'stopped' : 'completed';
   const finishedAt = new Date().toISOString();
+  const remaining = Math.max(0, dataRows.length - processed);
   const report = {
     mode,
     status: finalStatus,
     totalRows: dataRows.length,
     processed,
+    remaining,
     createdOpps,
     loggedCalls,
     skippedSop,
+    kycIncomplete,
     skippedMismatch,
     errorsCount,
-    sampleResults: results.slice(0, 100),
+    sampleResults: results.slice(0, 300),
     kycNote: `KYC defaults applied (${settings.kyc_default_platform}, OPD ${settings.kyc_default_opd}, Marketing ${settings.kyc_default_marketing_pct}%, Patients ${settings.kyc_default_patients_pct}%, Staff ${settings.kyc_default_staff_count}). Zero phone/email/address/PIN values invented.`,
   };
 

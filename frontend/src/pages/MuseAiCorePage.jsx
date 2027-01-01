@@ -305,7 +305,20 @@ export default function MuseAiCorePage() {
             </div>
             {runReport && (
               <div data-testid="muse-run-report" className="alert" style={{ background: 'var(--bg-card-hover)', fontSize: 12 }}>
-                <strong>Status: {runReport.status}</strong> — Processed {runReport.processed ?? 0}/{runReport.totalRows ?? 0} | Opps created: {runReport.createdOpps ?? 0} | Calls logged: {runReport.loggedCalls ?? 0} | SOP skipped: {runReport.skippedSop ?? 0} | Mismatch: {runReport.skippedMismatch ?? 0}
+                <div className="flex items-center justify-between gap-2 mb-1">
+                  <strong>Status: {runReport.status}</strong>
+                  {runReport.runId && (
+                    <a
+                      data-testid="muse-run-export-csv"
+                      className="btn btn-secondary btn-sm"
+                      style={{ fontSize: 11, padding: '2px 8px' }}
+                      href={api.bantuExportMuseRunUrl(runReport.runId)}
+                    >
+                      Export Tracking CSV
+                    </a>
+                  )}
+                </div>
+                Total given: <strong>{runReport.totalRows ?? 0}</strong> · Processed: <strong>{runReport.processed ?? 0}</strong> · Remaining: <strong>{runReport.remaining ?? 0}</strong> · Opps created: <strong>{runReport.createdOpps ?? 0}</strong> · Call logs done: <strong>{runReport.loggedCalls ?? 0}</strong> · SOP-blocked: <strong>{runReport.skippedSop ?? 0}</strong> · KYC-incomplete: <strong>{runReport.kycIncomplete ?? 0}</strong> · Mismatch/No Match: <strong>{runReport.skippedMismatch ?? 0}</strong>
               </div>
             )}
           </div>

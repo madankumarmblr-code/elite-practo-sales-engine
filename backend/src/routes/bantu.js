@@ -443,10 +443,27 @@ export function registerBantuRoutes(app) {
   app.post('/api/bantu/muse/runs/:id/stop', authRequired, requirePermission('leads:write'), async (req, res) => {
     try {
       const row = requestStopMuseRun(req.params.id);
-      await persistDurableDbNow();
+      await persistDurableDbNow({ force: true });
       res.json(row);
     } catch (err) {
       res.status(404).json({ error: err.message });
     }
+  });
+
+  app.get('/api/bantu/muse/runs/:id/export.csv', authRequired, requirePermission('leads:read'), (req, res) => {
+    const row = db.prepare('SELECT * FROM muse_runs WHERE id = ?').get(req.params.id);
+    if (!row) return res.status(404).json({ error: 'Run not found' });
+    let report = {};
+    try { report = JSON.parse(row.report_json || '{}'); } catch {}
+    const items = report.sampleResults || [];
+    const cols = ['row', 'fabId', 'clinicName', 'city', 'zone', 'keyword', 'slot', 'mrr', 'stage', 'oppCreatedDone', 'callLogDone', 'status', 'reason', 'existingStage', 'existingCreatedDate', 'existingCreatedBy', 'daysRemaining'];
+    const headers = ['Row', 'Fab ID', 'Clinic Name', 'City', 'Zone', 'Speciality', 'Slot', 'MRR', 'Stage', 'Opportunity Created Done', 'Call Log Done', 'Status', 'Reason', 'Existing Stage', 'Created Date', 'Created By', 'Days Remaining'];
+    const csv = [
+      headers.join(','),
+      ...items.map((r) => cols.map((c) => toCsvCell(r[c])).join(',')),
+    ].join('\n');
+    res.setHeader('Content-Type', 'text/csv');
+    res.setHeader('Content-Disposition', `attachment; filename="bantu-run-${req.params.id}.csv"`);
+    res.send(csv);
   });
 }

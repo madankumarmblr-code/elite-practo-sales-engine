@@ -275,6 +275,7 @@ export const api = {
   bantuMuseRuns: () => get('/bantu/muse/runs'),
   bantuStartMuseRun: (data) => post('/bantu/muse/runs/start', data),
   bantuStopMuseRun: (id) => post(`/bantu/muse/runs/${id}/stop`),
+  bantuExportMuseRunUrl: (id) => `/api/bantu/muse/runs/${id}/export.csv${qs({ token: getToken() })}`,
 
   // ── System ─────────────────────────────────────────────────────────────────
   getSystemEvents: (params) => get('/system/events', params),

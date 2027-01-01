@@ -43,17 +43,52 @@ export function classifyUfr(endDateStr, now = new Date()) {
 
 /**
  * Exact 15-day SOP Eligibility Check:
- *   - Prime -> no SOP block (always eligible)
- *   - Reach / Reach Spotlight with Demo Done / Demo Completed / Follow-up / Prospecting
- *     within sop_days (default 15) -> BLOCKED with days remaining
- *   - Closed Won / Closed Lost -> allowed
+ *   - Applies ONLY to Reach / Reach Spotlight / Spotlight opportunities.
+ *   - Prime is exempt (always eligible).
+ *   - Existing opportunity in Demo Done / Demo Completed / Follow-up / Prospecting
+ *     within sop_days (default 15) -> BLOCKED with existing stage, created date, created by & days remaining.
+ *   - Closed Won / Closed Lost -> allowed.
+ *   - Never create duplicate active opportunities.
  */
+export function normalizeClinicName(s = '') {
+  return String(s || '')
+    .toLowerCase()
+    .replace(/\b(dr\.?|doctor|clinic|hospital|centre|center|the|and|&)\b/g, ' ')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
+
+export function clinicNamesMatch(a = '', b = '') {
+  const na = normalizeClinicName(a);
+  const nb = normalizeClinicName(b);
+  if (!na || !nb) return false;
+  if (na === nb || na.includes(nb) || nb.includes(na)) return true;
+  const ta = new Set(na.split(' ').filter((w) => w.length >= 2));
+  const tb = new Set(nb.split(' ').filter((w) => w.length >= 2));
+  if (ta.size === 0 || tb.size === 0) return false;
+  let overlap = 0;
+  for (const w of ta) if (tb.has(w)) overlap++;
+  const ratio = overlap / Math.min(ta.size, tb.size);
+  return ratio >= 0.7;
+}
+
 export function checkSopEligibility({ fabId = '', clinicName = '', product = 'Reach Spotlight' }) {
   const settings = getBantuSettingsInternal();
   const sopDays = Number(settings.sop_days) || 15;
+  const prodLower = String(product || '').toLowerCase();
 
-  if (String(product || '').toLowerCase().includes('prime')) {
-    return { eligible: true, reason: 'Prime is exempt from Reach 15-day SOP.', daysRemaining: 0, sopDays };
+  if (prodLower.includes('prime') || !/(reach|spotlight)/.test(prodLower)) {
+    return {
+      eligible: true,
+      reason: prodLower.includes('prime')
+        ? 'Prime is exempt from Reach 15-day SOP.'
+        : `Product "${product}" is outside Reach/Spotlight SOP scope.`,
+      daysRemaining: 0,
+      sopDays,
+      existingStage: '',
+      existingCreatedDate: '',
+      existingCreatedBy: '',
+    };
   }
 
   let existing = null;
@@ -63,29 +98,70 @@ export function checkSopEligibility({ fabId = '', clinicName = '', product = 'Re
       .get(String(fabId).trim());
   }
   if (!existing && clinicName) {
-    existing = db
-      .prepare('SELECT * FROM opportunities WHERE lower(clinic_name) = lower(?) ORDER BY created_at DESC LIMIT 1')
-      .get(String(clinicName).trim());
+    const candidates = db
+      .prepare('SELECT * FROM opportunities ORDER BY created_at DESC LIMIT 200')
+      .all();
+    existing = candidates.find((c) => clinicNamesMatch(c.clinic_name, clinicName)) || null;
   }
 
   if (!existing) {
-    return { eligible: true, reason: 'No prior opportunity found.', daysRemaining: 0, sopDays, lastOpportunity: null };
+    return {
+      eligible: true,
+      reason: 'No prior opportunity found.',
+      daysRemaining: 0,
+      sopDays,
+      existingStage: '',
+      existingCreatedDate: '',
+      existingCreatedBy: '',
+      lastOpportunity: null,
+    };
   }
 
-  const stageLower = String(existing.stage || '').toLowerCase();
+  const existingStage = existing.stage || '';
+  const existingCreatedDate = existing.created_at || '';
+  const existingCreatedBy = existing.created_by || existing.owner_name || 'Unknown';
+  const stageLower = existingStage.toLowerCase();
+
   if (stageLower.includes('closed')) {
-    return { eligible: true, reason: `Prior opportunity is ${existing.stage} (closed allowed).`, daysRemaining: 0, sopDays, lastOpportunity: existing };
+    return {
+      eligible: true,
+      reason: `Prior opportunity is ${existingStage} (closed allowed).`,
+      daysRemaining: 0,
+      sopDays,
+      existingStage,
+      existingCreatedDate,
+      existingCreatedBy,
+      lastOpportunity: existing,
+    };
   }
 
   const blockedStages = ['demo done', 'demo completed', 'follow-up', 'followup', 'prospecting'];
   const isBlockedStage = blockedStages.some((s) => stageLower.includes(s));
   if (!isBlockedStage) {
-    return { eligible: true, reason: `Prior stage "${existing.stage}" does not trigger SOP hold.`, daysRemaining: 0, sopDays, lastOpportunity: existing };
+    return {
+      eligible: true,
+      reason: `Prior stage "${existingStage}" does not trigger SOP hold.`,
+      daysRemaining: 0,
+      sopDays,
+      existingStage,
+      existingCreatedDate,
+      existingCreatedBy,
+      lastOpportunity: existing,
+    };
   }
 
-  const created = parseDateSafe(existing.created_at);
+  const created = parseDateSafe(existingCreatedDate);
   if (!created) {
-    return { eligible: true, reason: 'Prior opportunity date missing.', daysRemaining: 0, sopDays, lastOpportunity: existing };
+    return {
+      eligible: true,
+      reason: 'Prior opportunity date missing.',
+      daysRemaining: 0,
+      sopDays,
+      existingStage,
+      existingCreatedDate,
+      existingCreatedBy,
+      lastOpportunity: existing,
+    };
   }
 
   const elapsedDays = Math.floor((Date.now() - created.getTime()) / 86400000);
@@ -93,9 +169,12 @@ export function checkSopEligibility({ fabId = '', clinicName = '', product = 'Re
     const remaining = sopDays - elapsedDays;
     return {
       eligible: false,
-      reason: `SOP Hold: ${existing.product} opportunity in "${existing.stage}" created ${elapsedDays}d ago. ${remaining} day(s) remaining before re-touch.`,
+      reason: `SOP Hold: "${existingStage}" created ${existingCreatedDate.slice(0, 10)} by ${existingCreatedBy} (${elapsedDays}d ago). ${remaining} day(s) remaining to complete ${sopDays}d.`,
       daysRemaining: remaining,
       sopDays,
+      existingStage,
+      existingCreatedDate,
+      existingCreatedBy,
       lastOpportunity: existing,
     };
   }
@@ -105,6 +184,9 @@ export function checkSopEligibility({ fabId = '', clinicName = '', product = 'Re
     reason: `SOP window passed (${elapsedDays}d >= ${sopDays}d).`,
     daysRemaining: 0,
     sopDays,
+    existingStage,
+    existingCreatedDate,
+    existingCreatedBy,
     lastOpportunity: existing,
   };
 }

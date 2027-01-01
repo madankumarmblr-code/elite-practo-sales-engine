@@ -12,7 +12,7 @@ const { default: db } = await import('./backend/src/db/db.js');
 const { saveBantuSettings, getBantuSettingsMasked, getBantuSettingsInternal } = await import('./backend/src/services/bantuSettingsService.js');
 const { evaluateSlotBlockRules, createSlotBlock, SLOT_BLOCKING_RULES } = await import('./backend/src/services/slotBlockingEngine.js');
 const { classifyUfr, checkSopEligibility } = await import('./backend/src/services/ufrAndRoiService.js');
-const { runMuseChat, runSheetAutomation, requestStopMuseRun } = await import('./backend/src/services/museAgentService.js');
+const { runMuseChat, runSheetAutomation, requestStopMuseRun, createVmTask, updateVmTask } = await import('./backend/src/services/museAgentService.js');
 
 let passed = 0;
 async function test(name, fn) {
@@ -114,6 +114,25 @@ await test('Muse Sheet Automation + 15-day SOP check + Prime exemption + exact d
 await test('Muse AI chat approval gate blocks risky send/delete keywords', async () => {
   const res = await runMuseChat({ prompt: 'send whatsapp broadcast to all leads', actorName: 'Tester' });
   assert.strictEqual(res.requiresApproval, true);
+});
+
+await test('Muse Browser VM task lifecycle, approval gate, pause/resume/STOP & single-session lock', () => {
+  const t1 = createVmTask({ title: 'Chrome CDP Check', mode: 'cdp', expectedAccount: 'Madan Kumar M' });
+  assert.strictEqual(t1.status, 'queued');
+  const started = updateVmTask(t1.id, { action: 'start', step: 'Attached to Chrome CDP' });
+  assert.strictEqual(started.status, 'running');
+  assert.throws(() => createVmTask({ title: 'Second Task', mode: 'cdp', expectedAccount: 'Madan Kumar M' }), /Single-session lock/);
+  const paused = updateVmTask(t1.id, { action: 'pause' });
+  assert.strictEqual(paused.status, 'paused');
+  const resumed = updateVmTask(t1.id, { action: 'resume' });
+  assert.strictEqual(resumed.status, 'running');
+  const awaiting = updateVmTask(t1.id, { action: 'request_approval', approvalPrompt: 'Confirm send?' });
+  assert.strictEqual(awaiting.requires_approval, true);
+  const approved = updateVmTask(t1.id, { action: 'approve' });
+  assert.strictEqual(approved.approved, true);
+  const stopped = updateVmTask(t1.id, { action: 'stop' });
+  assert.strictEqual(stopped.stop_requested, true);
+  assert.strictEqual(stopped.status, 'stopped');
 });
 
 fs.rmSync(tmpDir, { recursive: true, force: true });

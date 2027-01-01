@@ -7,7 +7,7 @@ const API_BASE = '/api';
 const TOKEN_KEY = 'elite-auth-token';
 
 // Clear any legacy persistent token so opening links requires fresh login
-try { localStorage.removeItem(TOKEN_KEY); } catch {}
+try { localStorage.removeItem(TOKEN_KEY); } catch { }
 
 export function getToken() { return sessionStorage.getItem(TOKEN_KEY) || ''; }
 export function setToken(token) {
@@ -276,6 +276,11 @@ export const api = {
   bantuStartMuseRun: (data) => post('/bantu/muse/runs/start', data),
   bantuStopMuseRun: (id) => post(`/bantu/muse/runs/${id}/stop`),
   bantuExportMuseRunUrl: (id) => `/api/bantu/muse/runs/${id}/export.csv${qs({ token: getToken() })}`,
+  bantuVmCommands: (params) => get('/bantu/muse/vm/commands', params),
+  bantuVmTasks: () => get('/bantu/muse/vm/tasks'),
+  bantuCreateVmTask: (data) => post('/bantu/muse/vm/tasks', data),
+  bantuUpdateVmTask: (id, data) => post(`/bantu/muse/vm/tasks/${id}/update`, data),
+  bantuDeleteVmTask: (id) => del(`/bantu/muse/vm/tasks/${id}`),
 
   // ── System ─────────────────────────────────────────────────────────────────
   getSystemEvents: (params) => get('/system/events', params),

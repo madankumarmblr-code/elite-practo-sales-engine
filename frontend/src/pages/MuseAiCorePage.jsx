@@ -15,6 +15,11 @@ export default function MuseAiCorePage() {
   const [meetingNotes, setMeetingNotes] = useState('');
   const [meetingOut, setMeetingOut] = useState('');
   const [meetingBusy, setMeetingBusy] = useState(false);
+  const [vmTasks, setVmTasks] = useState([]);
+  const [vmCmds, setVmCmds] = useState(null);
+  const [vmTitle, setVmTitle] = useState('');
+  const [vmMode, setVmMode] = useState('cdp');
+  const [vmPort, setVmPort] = useState(9222);
   const [messages, setMessages] = useState([
     {
       role: 'assistant',
@@ -40,18 +45,22 @@ export default function MuseAiCorePage() {
 
   const loadAll = useCallback(async () => {
     try {
-      const [sk, br, mem, rn, nv] = await Promise.all([
+      const [sk, br, mem, rn, nv, vmt, vmc] = await Promise.all([
         api.bantuMuseSkills(),
         api.bantuMuseBriefing(),
         api.bantuMuseMemory(),
         api.bantuMuseRuns(),
         api.bantuNemotronStatus().catch(() => null),
+        api.bantuVmTasks().catch(() => ({ items: [] })),
+        api.bantuVmCommands({ port: vmPort, mode }).catch(() => null),
       ]);
       setSkills(sk.skills || []);
       setBriefing(br);
       setMemory(mem.items || []);
       setRuns(rn.items || []);
       setNvStatus(nv);
+      setVmTasks(vmt.items || []);
+      setVmCmds(vmc);
     } catch (err) {
       setError(err.message);
     }
@@ -150,6 +159,33 @@ export default function MuseAiCorePage() {
       setMeetingOut(`Error: ${err.message}`);
     } finally {
       setMeetingBusy(false);
+    }
+  }
+
+  async function handleCreateVmTask(e) {
+    e.preventDefault();
+    if (!vmTitle.trim()) return;
+    setError('');
+    try {
+      await api.bantuCreateVmTask({
+        title: vmTitle.trim(),
+        mode: vmMode,
+        cdpUrl: `http://127.0.0.1:${vmPort}`,
+      });
+      setVmTitle('');
+      loadAll();
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
+  async function handleVmAction(id, action) {
+    setError('');
+    try {
+      await api.bantuUpdateVmTask(id, { action });
+      loadAll();
+    } catch (err) {
+      setError(err.message);
     }
   }
 
@@ -359,6 +395,80 @@ export default function MuseAiCorePage() {
             <pre data-testid="meeting-notes-output" style={{ marginTop: 12, padding: 12, borderRadius: 10, background: 'var(--bg-card-hover)', fontSize: 12, whiteSpace: 'pre-wrap', maxHeight: 240, overflowY: 'auto' }}>{meetingOut}</pre>
           )}
         </div>
+      </div>
+
+      {/* Browser VM & Google Chrome Debugging (CDP) Runner */}
+      <div className="card mb-6" style={{ padding: 18 }} data-testid="muse-vm-panel">
+        <div className="flex items-center justify-between flex-wrap gap-2 mb-3">
+          <div>
+            <h2 className="section-title">Muse Browser VM &amp; Google Chrome Debugging (CDP)</h2>
+            <p className="text-xs text-secondary">
+              Run persistent Chromium VM or attach directly to your signed-in Google Chrome (<code>--remote-debugging-port={vmPort}</code>). Single-session lock · Account verification · Live screenshots · Pause / Resume / STOP.
+            </p>
+          </div>
+          <span className="badge badge-teal">{vmTasks.filter((t) => t.status === 'running').length} running</span>
+        </div>
+
+        <form onSubmit={handleCreateVmTask} style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 14 }}>
+          <input data-testid="vm-task-title" className="input" style={{ flex: 1, minWidth: 220 }} placeholder="VM task name (e.g. Sync Amoga + Verify 12 Bangalore clinics)" value={vmTitle} onChange={(e) => setVmTitle(e.target.value)} />
+          <select data-testid="vm-task-mode" className="input" style={{ width: 170 }} value={vmMode} onChange={(e) => setVmMode(e.target.value)}>
+            <option value="cdp">Chrome Debug (CDP)</option>
+            <option value="persistent">Persistent VM</option>
+          </select>
+          <input className="input mono-metric" style={{ width: 92 }} type="number" value={vmPort} onChange={(e) => setVmPort(Number(e.target.value) || 9222)} title="Chrome CDP Port" />
+          <button type="submit" data-testid="vm-task-create" className="btn btn-primary">Queue VM Task</button>
+        </form>
+
+        {vmCmds && (
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 14 }}>
+            <div style={{ padding: 10, borderRadius: 10, background: 'var(--bg-card-hover)', fontSize: 11.5 }}>
+              <div className="font-bold mb-1">1. Launch Chrome Debugging (macOS)</div>
+              <code style={{ wordBreak: 'break-all', fontSize: 11 }}>{vmCmds.chromeMac}</code>
+            </div>
+            <div style={{ padding: 10, borderRadius: 10, background: 'var(--bg-card-hover)', fontSize: 11.5 }}>
+              <div className="font-bold mb-1">2. Start Muse VM Runner ({vmMode === 'cdp' ? 'CDP Attach' : 'Persistent VM'})</div>
+              <code style={{ wordBreak: 'break-all', fontSize: 11 }}>{vmMode === 'cdp' ? vmCmds.runnerCdp : vmCmds.runnerVm}</code>
+            </div>
+          </div>
+        )}
+
+        {vmTasks.length === 0 ? (
+          <div className="text-xs text-muted">No VM tasks queued yet.</div>
+        ) : (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            {vmTasks.map((t) => (
+              <div key={t.id} data-testid={`vm-task-${t.id}`} style={{ padding: 12, borderRadius: 12, background: 'var(--bg-card-hover)', fontSize: 12 }}>
+                <div className="flex items-center justify-between flex-wrap gap-2">
+                  <div>
+                    <strong>{t.title}</strong> <span className="badge badge-teal">{t.status}</span> <span className="mono-metric text-xs text-muted">{t.mode.toUpperCase()} · {t.id}</span>
+                    <div className="text-xs text-secondary mt-1">{t.current_step} {t.verified_account ? `· Verified: ${t.verified_account}` : ''}</div>
+                  </div>
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                    {t.requires_approval && (
+                      <button type="button" className="btn btn-primary btn-sm" onClick={() => handleVmAction(t.id, 'approve')}>Approve</button>
+                    )}
+                    {t.status === 'queued' && (
+                      <button type="button" className="btn btn-primary btn-sm" onClick={() => handleVmAction(t.id, 'start')}>Start</button>
+                    )}
+                    {t.status === 'running' && (
+                      <button type="button" className="btn btn-secondary btn-sm" onClick={() => handleVmAction(t.id, 'pause')}>Pause</button>
+                    )}
+                    {t.status === 'paused' && (
+                      <button type="button" className="btn btn-primary btn-sm" onClick={() => handleVmAction(t.id, 'resume')}>Resume</button>
+                    )}
+                    {(t.status === 'running' || t.status === 'paused' || t.status === 'queued') && (
+                      <button type="button" className="btn btn-sm" style={{ background: '#EF4444', color: '#fff', border: 'none' }} onClick={() => handleVmAction(t.id, 'stop')}>STOP</button>
+                    )}
+                    <button type="button" className="btn btn-ghost btn-sm" onClick={() => api.bantuDeleteVmTask(t.id).then(loadAll)}>Delete</button>
+                  </div>
+                </div>
+                {t.last_screenshot_b64 && (
+                  <img src={t.last_screenshot_b64} alt="VM live screenshot" style={{ marginTop: 8, maxWidth: '100%', maxHeight: 220, borderRadius: 8, border: '1px solid var(--border)' }} />
+                )}
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Persistent Memory + Past Runs */}

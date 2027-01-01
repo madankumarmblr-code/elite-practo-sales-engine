@@ -29,6 +29,11 @@ import {
   runSheetAutomation,
   requestStopMuseRun,
   listMuseRuns,
+  getVmLaunchCommands,
+  listVmTasks,
+  createVmTask,
+  updateVmTask,
+  deleteVmTask,
 } from '../services/museAgentService.js';
 import { getNvidiaCredentials, generateApproachPlan, extractMeetingActions } from '../services/aiAssist.js';
 
@@ -448,6 +453,53 @@ export function registerBantuRoutes(app) {
     } catch (err) {
       res.status(404).json({ error: err.message });
     }
+  });
+
+  // ── 12. Muse Browser VM & Google Chrome CDP Runner ────────────────────────
+  app.get('/api/bantu/muse/vm/commands', authRequired, (req, res) => {
+    const port = Number(req.query.port) || 9222;
+    const mode = String(req.query.mode || 'opp_and_call');
+    const crmUrl = String(req.query.crmUrl || 'https://salesmaster.live');
+    res.json({
+      isServerless: Boolean(process.env.VERCEL),
+      ...getVmLaunchCommands({ cdpPort: port, crmUrl, mode }),
+    });
+  });
+
+  app.get('/api/bantu/muse/vm/tasks', authRequired, requirePermission('leads:read'), (_req, res) => {
+    res.json({ items: listVmTasks() });
+  });
+
+  app.post('/api/bantu/muse/vm/tasks', authRequired, requirePermission('leads:write'), async (req, res) => {
+    try {
+      const task = createVmTask({
+        ...(req.body || {}),
+        actorName: req.user?.name || 'Madan Kumar M',
+      });
+      await persistDurableDbNow({ force: true });
+      res.status(201).json(task);
+    } catch (err) {
+      res.status(409).json({ error: err.message });
+    }
+  });
+
+  app.post('/api/bantu/muse/vm/tasks/:id/update', authRequired, requirePermission('leads:write'), async (req, res) => {
+    try {
+      const task = updateVmTask(req.params.id, {
+        ...(req.body || {}),
+        actorName: req.user?.name || 'System',
+      });
+      await persistDurableDbNow({ force: true });
+      res.json(task);
+    } catch (err) {
+      res.status(400).json({ error: err.message });
+    }
+  });
+
+  app.delete('/api/bantu/muse/vm/tasks/:id', authRequired, requirePermission('leads:write'), async (req, res) => {
+    deleteVmTask(req.params.id);
+    await persistDurableDbNow({ force: true });
+    res.json({ ok: true });
   });
 
   app.get('/api/bantu/muse/runs/:id/export.csv', authRequired, requirePermission('leads:read'), (req, res) => {

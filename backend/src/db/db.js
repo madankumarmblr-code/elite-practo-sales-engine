@@ -878,6 +878,28 @@ function ensureSchema(targetDb = db) {
     );
     CREATE INDEX IF NOT EXISTS idx_muse_runs_started ON muse_runs(started_at);
 
+    CREATE TABLE IF NOT EXISTS muse_vm_tasks (
+      id TEXT PRIMARY KEY,
+      title TEXT NOT NULL,
+      mode TEXT DEFAULT 'cdp',
+      cdp_url TEXT DEFAULT 'http://127.0.0.1:9222',
+      target_url TEXT DEFAULT 'https://salesmaster.live',
+      expected_account TEXT DEFAULT 'Madan Kumar M',
+      status TEXT DEFAULT 'queued',
+      current_step TEXT DEFAULT '',
+      step_log TEXT DEFAULT '[]',
+      requires_approval INTEGER DEFAULT 0,
+      approval_prompt TEXT DEFAULT '',
+      approved INTEGER DEFAULT 0,
+      stop_requested INTEGER DEFAULT 0,
+      last_screenshot_b64 TEXT DEFAULT '',
+      verified_account TEXT DEFAULT '',
+      actor_name TEXT DEFAULT '',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_muse_vm_tasks_status ON muse_vm_tasks(status, created_at);
+
     CREATE TABLE IF NOT EXISTS exclusion_list (
       id TEXT PRIMARY KEY,
       kind TEXT NOT NULL,

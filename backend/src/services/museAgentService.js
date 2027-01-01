@@ -583,3 +583,147 @@ export function listMuseRuns() {
     report: (() => { try { return JSON.parse(r.report_json || '{}'); } catch { return {}; } })(),
   }));
 }
+
+// ── Muse Browser VM & Google Chrome CDP Task Manager ─────────────────────────
+function formatVmTask(row) {
+  if (!row) return null;
+  let stepLog = [];
+  try { stepLog = JSON.parse(row.step_log || '[]'); } catch { stepLog = []; }
+  return {
+    ...row,
+    requires_approval: row.requires_approval === 1,
+    approved: row.approved === 1,
+    stop_requested: row.stop_requested === 1,
+    step_log: stepLog,
+  };
+}
+
+export function getVmLaunchCommands({ cdpPort = 9222, crmUrl = 'https://salesmaster.live', mode = 'opp_and_call' } = {}) {
+  const port = Number(cdpPort) || 9222;
+  return {
+    cdpUrl: `http://127.0.0.1:${port}`,
+    chromeMac: `/Applications/Google\\ Chrome.app/Contents/MacOS/Google\\ Chrome --remote-debugging-port=${port} --user-data-dir="$HOME/.bantu-chrome-profile" "${crmUrl}"`,
+    chromeLinux: `google-chrome --remote-debugging-port=${port} --user-data-dir="$HOME/.bantu-chrome-profile" "${crmUrl}"`,
+    chromeWindows: `chrome.exe --remote-debugging-port=${port} --user-data-dir="%USERPROFILE%\\.bantu-chrome-profile" "${crmUrl}"`,
+    runnerCdp: `python3 automation/muse_vm_runner.py --cdp http://127.0.0.1:${port} --sheet automation/sample_sheet.csv --mode ${mode}`,
+    runnerVm: `python3 automation/muse_vm_runner.py --persistent --sheet automation/sample_sheet.csv --mode ${mode}`,
+    note: 'Launch Chrome with your own signed-in profile (e.g., Madan Kumar M). The runner uses documented Playwright connect_over_cdp() with single-session lock, approval gates, live step logs, and instant STOP.',
+  };
+}
+
+export function listVmTasks() {
+  return db
+    .prepare('SELECT * FROM muse_vm_tasks ORDER BY updated_at DESC LIMIT 30')
+    .all()
+    .map(formatVmTask);
+}
+
+export function createVmTask({
+  title = '',
+  mode = 'cdp',
+  cdpUrl = 'http://127.0.0.1:9222',
+  targetUrl = 'https://salesmaster.live',
+  expectedAccount = 'Madan Kumar M',
+  actorName = 'Madan Kumar M',
+} = {}) {
+  const safeTitle = String(title || '').trim();
+  if (!safeTitle) throw new Error('Task title is required');
+
+  // Single-session lock: prevent concurrent running VM tasks on the same account
+  const active = db
+    .prepare("SELECT id, title FROM muse_vm_tasks WHERE status = 'running' AND lower(expected_account) = lower(?) LIMIT 1")
+    .get(expectedAccount);
+  if (active) {
+    throw new Error(`Single-session lock: VM task "${active.title}" (${active.id}) is already running for ${expectedAccount}. Stop or finish it first.`);
+  }
+
+  const id = `vm_${nanoid(10)}`;
+  const nowIso = new Date().toISOString();
+  const initialLog = [{ at: nowIso, level: 'info', step: `Task queued (${mode.toUpperCase()}) for ${expectedAccount}` }];
+
+  db.prepare(
+    `INSERT INTO muse_vm_tasks (
+      id, title, mode, cdp_url, target_url, expected_account, status,
+      current_step, step_log, actor_name, created_at, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, 'queued', 'Waiting for VM runner / Chrome CDP', ?, ?, ?, ?)`
+  ).run(id, safeTitle, mode, cdpUrl, targetUrl, expectedAccount, JSON.stringify(initialLog), actorName, nowIso, nowIso);
+
+  return formatVmTask(db.prepare('SELECT * FROM muse_vm_tasks WHERE id = ?').get(id));
+}
+
+export function updateVmTask(id, {
+  action = '',
+  status = '',
+  step = '',
+  level = 'info',
+  verifiedAccount = '',
+  screenshotB64 = '',
+  approvalPrompt = '',
+  actorName = 'System',
+} = {}) {
+  const row = db.prepare('SELECT * FROM muse_vm_tasks WHERE id = ?').get(id);
+  if (!row) throw new Error('VM task not found');
+
+  const nowIso = new Date().toISOString();
+  let stepLog = [];
+  try { stepLog = JSON.parse(row.step_log || '[]'); } catch { stepLog = []; }
+
+  let nextStatus = status || row.status;
+  let stopRequested = row.stop_requested;
+  let reqApproval = row.requires_approval;
+  let approved = row.approved;
+  let nextPrompt = approvalPrompt || row.approval_prompt;
+
+  if (action === 'start') { nextStatus = 'running'; stopRequested = 0; }
+  else if (action === 'pause') { nextStatus = 'paused'; }
+  else if (action === 'resume') { nextStatus = 'running'; stopRequested = 0; }
+  else if (action === 'stop') { nextStatus = 'stopped'; stopRequested = 1; }
+  else if (action === 'complete') { nextStatus = 'completed'; reqApproval = 0; }
+  else if (action === 'request_approval') {
+    nextStatus = 'awaiting_approval';
+    reqApproval = 1;
+    approved = 0;
+    nextPrompt = approvalPrompt || 'Explicit confirmation required before send/spend/delete/share.';
+  } else if (action === 'approve') {
+    reqApproval = 0;
+    approved = 1;
+    nextStatus = 'running';
+  }
+
+  const logText = step || (action ? `Action "${action}" by ${actorName}` : '');
+  if (logText) {
+    stepLog.push({ at: nowIso, level, step: logText });
+    if (stepLog.length > 200) stepLog = stepLog.slice(-200);
+  }
+
+  const safeShot = screenshotB64 && String(screenshotB64).length <= 350000
+    ? String(screenshotB64)
+    : row.last_screenshot_b64;
+
+  db.prepare(
+    `UPDATE muse_vm_tasks SET
+      status = ?, current_step = ?, step_log = ?, requires_approval = ?,
+      approval_prompt = ?, approved = ?, stop_requested = ?,
+      verified_account = ?, last_screenshot_b64 = ?, updated_at = ?
+     WHERE id = ?`
+  ).run(
+    nextStatus,
+    logText || row.current_step,
+    JSON.stringify(stepLog),
+    reqApproval,
+    nextPrompt,
+    approved,
+    stopRequested,
+    verifiedAccount || row.verified_account,
+    safeShot,
+    nowIso,
+    id
+  );
+
+  return formatVmTask(db.prepare('SELECT * FROM muse_vm_tasks WHERE id = ?').get(id));
+}
+
+export function deleteVmTask(id) {
+  db.prepare('DELETE FROM muse_vm_tasks WHERE id = ?').run(id);
+  return { ok: true };
+}

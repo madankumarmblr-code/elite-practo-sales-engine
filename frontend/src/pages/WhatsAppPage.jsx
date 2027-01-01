@@ -483,7 +483,7 @@ export default function WhatsAppPage() {
                     <span className="text-teal">{reachMessages} Sent</span>
                   </div>
                   <div style={{ height: 8, background: '#E2E8F0', borderRadius: 4, overflow: 'hidden' }}>
-                    <div style={{ width: `${totalMessages > 0 ? (reachMessages / totalMessages) * 100 : 50}%`, height: '100%', background: '#0D9488', borderRadius: 4 }} />
+                    <div style={{ width: `${totalMessages > 0 ? (reachMessages / totalMessages) * 100 : 0}%`, height: '100%', background: '#0D9488', borderRadius: 4 }} />
                   </div>
                 </div>
               </div>

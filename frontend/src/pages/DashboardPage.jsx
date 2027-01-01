@@ -91,12 +91,7 @@ export default function DashboardPage({ onOpenAssistant }) {
     lost: '#94A3B8',
   };
 
-  const fallbackSlots = [
-    { zone: 'Indiranagar', city: 'Bangalore', speciality: 'Dermatology', position: '1', monthlySearchVolume: 3420, price3M: 18000 },
-    { zone: 'Koramangala', city: 'Bangalore', speciality: 'Orthopedics', position: '1', monthlySearchVolume: 4180, price3M: 22000 },
-    { zone: 'Bandra West', city: 'Mumbai', speciality: 'Dental Implant', position: '2', monthlySearchVolume: 5110, price3M: 24500 },
-  ];
-  const spotlightSlots = reachSlots.length > 0 ? reachSlots : fallbackSlots;
+  const spotlightSlots = reachSlots;
 
   return (
     <div className="fade-in">

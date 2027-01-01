@@ -65,7 +65,7 @@ export function registerIntegrationsRoutes(app) {
       .run(nextEnabled, nextStatus, JSON.stringify(nextConfig), JSON.stringify(nextSecrets), b.notes !== undefined ? b.notes : existing.notes, ts, existing.provider);
 
     logEvent({ type: 'info', category: 'integrations', message: `Integration ${existing.provider} updated`, userId: req.user.id });
-    await persistDurableDbNow();
+    await persistDurableDbNow({ force: true });
 
     const updated = db.prepare('SELECT * FROM api_integrations WHERE provider = ?').get(existing.provider);
     const maskedSecrets = Object.fromEntries(Object.entries(nextSecrets).map(([k, v]) => [k, v ? '••••••••' : '']));
@@ -205,6 +205,17 @@ export function registerIntegrationsRoutes(app) {
             : `Gmail SMTP (${creds.user} @ ${creds.host}:${creds.port}) configured and ready`,
         });
       }
+      if (provider === 'google_calendar') {
+        const row = db.prepare("SELECT config, secrets FROM api_integrations WHERE provider = 'google_calendar'").get();
+        let cfg = {};
+        let sec = {};
+        try { cfg = JSON.parse(row?.config || '{}'); } catch {}
+        try { sec = JSON.parse(row?.secrets || '{}'); } catch {}
+        const calId = cfg.calendarId || 'primary';
+        const tz = cfg.timezone || 'Asia/Kolkata';
+        const mode = sec.apiKey || cfg.appsScriptWebhookUrl ? 'API/Webhook + Event Links' : 'Instant Google Calendar Links (.ics ready)';
+        return res.json({ success: true, message: `Google Calendar (${calId}, ${tz}) ready — ${mode}` });
+      }
       res.json({ success: true, message: `${provider} verified ready` });
     } catch (err) {
       res.status(500).json({ success: false, message: err.message });
@@ -238,7 +249,7 @@ export function registerIntegrationsRoutes(app) {
     });
     tx();
     logEvent({ type: 'info', category: 'settings', message: 'App settings updated', userId: req.user.id, meta: body });
-    await persistDurableDbNow();
+    await persistDurableDbNow({ force: true });
     res.json({ ok: true, updated: Object.keys(body).length });
   });
 
@@ -339,9 +350,10 @@ export function registerIntegrationsRoutes(app) {
     }
   });
 
-  app.post('/api/storage/import-snapshot', authRequired, requirePermission('api_integrations:write'), (req, res) => {
+  app.post('/api/storage/import-snapshot', authRequired, requirePermission('api_integrations:write'), async (req, res) => {
     try {
       const result = importDatabaseSnapshot(req.body);
+      await persistDurableDbNow({ force: true });
       res.json({ success: true, ...result });
     } catch (err) {
       res.status(400).json({ success: false, error: err.message });

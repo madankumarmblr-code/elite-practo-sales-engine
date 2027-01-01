@@ -16,6 +16,7 @@ import { registerStatusRoutes } from './routes/status.js';
 import { registerVoiceAgentRoutes } from './routes/voiceAgent.js';
 import { registerSheetsAndRemindersRoutes } from './routes/sheetsAndReminders.js';
 import { registerDevFixerRoutes } from './routes/devFixer.js';
+import { registerBantuRoutes } from './routes/bantu.js';
 
 const corsOptions = {
   origin: config.corsOrigin === '*' ? true : config.corsOrigin.split(',').map((o) => o.trim()),
@@ -53,6 +54,7 @@ export function createApp() {
   registerVoiceAgentRoutes(app);
   registerSheetsAndRemindersRoutes(app);
   registerDevFixerRoutes(app);
+  registerBantuRoutes(app);
 
   // ── 404 for unknown /api/* routes ─────────────────────────────────────────
   app.use('/api/*', (_req, res) => {

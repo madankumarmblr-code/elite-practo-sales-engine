@@ -151,12 +151,7 @@ export default function LeadScraperPage() {
     }
   }
 
-  // Run initial search
-  useEffect(() => {
-    if (selectedCity && selectedZone && selectedSpec) {
-      handleSearch();
-    }
-  }, []); // eslint-disable-line
+  // Do NOT auto-scrape on mount — only run when user explicitly triggers Search/Scrape.
 
   function toggleSelectAll() {
     if (selectedIds.length === filteredClinics.length) setSelectedIds([]);

@@ -257,8 +257,12 @@ export class SarvamVoiceService {
       user_config: { user_phone_number: formattedUserPhone },
     };
 
-    // Only attach webhook_config if a valid absolute URL (http:// or https://) is provided
-    const rawWebhookUrl = webhookConfig?.url || config.webhookUrl;
+    // Only attach webhook_config if a valid absolute URL (resolve relative /api/... against CRM_URL / salesmaster.live)
+    let rawWebhookUrl = webhookConfig?.url || config.webhookUrl || '';
+    if (rawWebhookUrl && rawWebhookUrl.startsWith('/')) {
+      const base = String(process.env.CRM_URL || 'https://salesmaster.live').replace(/\/+$/, '');
+      rawWebhookUrl = `${base}${rawWebhookUrl}`;
+    }
     if (rawWebhookUrl && (rawWebhookUrl.startsWith('http://') || rawWebhookUrl.startsWith('https://'))) {
       payload.webhook_config = {
         url: rawWebhookUrl,
@@ -358,9 +362,9 @@ export class SarvamVoiceService {
             status = ?,
             duration_sec = ?,
             transcript = COALESCE(NULLIF(?, ''), transcript),
-            updated_at = datetime('now')
+            updated_at = ?
           WHERE job_id = ? OR id = ?
-        `).run(status === 'completed' ? 'completed' : status || 'failed', Math.round(duration || 0), transcriptText, attempt_id, `call_${attempt_id}`);
+        `).run(status === 'completed' ? 'completed' : status || 'failed', Math.round(duration || 0), transcriptText, new Date().toISOString(), attempt_id, `call_${attempt_id}`);
       } catch (err) {
         console.warn('[Sarvam Webhook] DB update error:', err.message);
       }
@@ -461,15 +465,8 @@ export class SarvamVoiceService {
       }
     }
 
-    // If still queued and call was placed more than 30s ago, mark completed so CRM isn't stuck
-    if (updatedStatus === 'queued') {
-      const createdAtMs = new Date(logRow.created_at).getTime();
-      const elapsedSec = Math.floor((Date.now() - createdAtMs) / 1000);
-      if (elapsedSec > 30) {
-        updatedStatus = 'completed';
-        durationSec = durationSec || Math.min(elapsedSec, 68);
-      }
-    }
+    // Never fabricate completed status or fake call duration (real Sarvam analytics only!)
+    // If Sarvam hasn't returned the attempt yet, leave updatedStatus as 'queued'.
 
     // Update call_logs
     db.prepare(`

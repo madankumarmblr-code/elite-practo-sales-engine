@@ -79,13 +79,18 @@ export default function OrderWiseStatusPage({ onOpenAssistant }) {
             Live Reach Toolkit campaign orders from <span className="mono-metric">ALL LIVE REF</span> ({(summary.datasetTotalRows || 0).toLocaleString('en-IN')} records)
           </p>
         </div>
-        <button type="button" className="btn btn-secondary" onClick={handleSync} disabled={syncing}>
+        <button type="button" data-testid="orders-sync-btn" className="btn btn-secondary" onClick={handleSync} disabled={syncing}>
           <EnterpriseIcon name="refresh" size={15} />
           <span>{syncing ? 'Syncing Sheet...' : 'Sync Live Sheet'}</span>
         </button>
       </div>
 
-      {error && <div className="alert alert-error">{error}</div>}
+      {error && <div className="alert alert-error" data-testid="orders-error">{error}</div>}
+      {!loading && !error && (summary.datasetTotalRows || 0) === 0 && (
+        <div className="alert alert-warning" data-testid="orders-empty-diagnostic" style={{ marginBottom: 16 }}>
+          No rows loaded from ALL LIVE REF yet. Click <strong>Sync Live Sheet</strong> or check Google Sheet / Redash configuration in <strong>Bantu Settings &amp; Vault</strong>.
+        </div>
+      )}
 
       <AiPageBanner
         activePage="order-status"

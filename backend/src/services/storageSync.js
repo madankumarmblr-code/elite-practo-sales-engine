@@ -40,6 +40,12 @@ export async function getStorageStatus() {
     'user_google_sheets',
     'user_reminders',
     'dev_fixer_runs',
+    'opportunities',
+    'slot_blocks',
+    'muse_memory',
+    'muse_runs',
+    'exclusion_list',
+    'campaigns',
   ];
 
   const counts = {};
@@ -167,6 +173,12 @@ export function exportDatabaseSnapshot() {
     'user_google_sheets',
     'user_reminders',
     'dev_fixer_runs',
+    'opportunities',
+    'slot_blocks',
+    'muse_memory',
+    'muse_runs',
+    'exclusion_list',
+    'campaigns',
   ];
 
   const exportData = {

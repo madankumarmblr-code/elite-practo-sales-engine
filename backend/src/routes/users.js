@@ -13,8 +13,10 @@ function formatUser(u) {
   if (!u) return null;
   let parsedPermissions = [];
   let parsedTerritory = [];
+  let parsedSettings = {};
   try { parsedPermissions = JSON.parse(u.permissions || '[]'); } catch { parsedPermissions = []; }
   try { parsedTerritory = JSON.parse(u.territory || '[]'); } catch { parsedTerritory = [u.territory || 'Bangalore']; }
+  try { parsedSettings = JSON.parse(u.user_settings || '{}'); } catch { parsedSettings = {}; }
 
   return {
     id: u.id,
@@ -35,6 +37,7 @@ function formatUser(u) {
     slackUserId: u.slack_user_id || '',
     whatsappNumber: u.whatsapp_number || u.phone || '',
     gmailEmail: u.gmail_email || u.email || '',
+    userSettings: parsedSettings,
     permissions: parsedPermissions,
     createdAt: u.created_at,
     updated_at: u.updated_at,
@@ -50,6 +53,68 @@ export function registerUsersRoutes(app) {
       roles: ROLES,
       assignableRoles: assignableRoles(),
       permissions: ALL_PERMISSIONS,
+    });
+  });
+
+  /**
+   * Self-service per-user settings (theme, default page, notification channels, Slack/Gmail/WhatsApp/Calendar)
+   * Persisted durably to Vercel Blob on every save.
+   */
+  app.get('/api/users/me/settings', authRequired, (req, res) => {
+    const row = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
+    if (!row) return res.status(404).json({ error: 'User not found' });
+    let userSettings = {};
+    try { userSettings = JSON.parse(row.user_settings || '{}'); } catch { userSettings = {}; }
+    res.json({
+      userId: row.id,
+      name: row.name,
+      email: row.email,
+      slackUserId: row.slack_user_id || '',
+      whatsappNumber: row.whatsapp_number || row.phone || '',
+      gmailEmail: row.gmail_email || row.email || '',
+      userSettings: {
+        theme: 'light',
+        defaultPage: 'dashboard',
+        defaultCity: '',
+        defaultZone: '',
+        googleCalendarId: 'primary',
+        notifySlack: true,
+        notifyGmail: true,
+        notifyWhatsapp: false,
+        notifyCalendar: true,
+        ...userSettings,
+      },
+    });
+  });
+
+  app.put('/api/users/me/settings', authRequired, async (req, res) => {
+    const row = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
+    if (!row) return res.status(404).json({ error: 'User not found' });
+
+    const b = req.body || {};
+    let curSettings = {};
+    try { curSettings = JSON.parse(row.user_settings || '{}'); } catch { curSettings = {}; }
+    const nextSettings = {
+      ...curSettings,
+      ...(b.userSettings && typeof b.userSettings === 'object' ? b.userSettings : {}),
+    };
+    const nextSlack = b.slackUserId !== undefined ? String(b.slackUserId).trim() : (row.slack_user_id || '');
+    const nextWa = b.whatsappNumber !== undefined ? String(b.whatsappNumber).trim() : (row.whatsapp_number || '');
+    const nextGmail = b.gmailEmail !== undefined ? String(b.gmailEmail).trim().toLowerCase() : (row.gmail_email || '');
+
+    db.prepare(
+      'UPDATE users SET slack_user_id = ?, whatsapp_number = ?, gmail_email = ?, user_settings = ?, updated_at = ? WHERE id = ?'
+    ).run(nextSlack, nextWa, nextGmail, JSON.stringify(nextSettings), now(), req.user.id);
+
+    await persistDurableDbNow({ force: true });
+
+    res.json({
+      ok: true,
+      userId: row.id,
+      slackUserId: nextSlack,
+      whatsappNumber: nextWa,
+      gmailEmail: nextGmail,
+      userSettings: nextSettings,
     });
   });
 

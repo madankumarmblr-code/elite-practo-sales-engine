@@ -81,9 +81,9 @@ export async function testGeminiConnection() {
     try {
       db.prepare(`
         UPDATE api_integrations
-        SET status = 'connected', last_tested_at = datetime('now'), last_test_ok = 1
+        SET status = 'connected', last_tested_at = ?, last_test_ok = 1
         WHERE provider = 'google_gemini'
-      `).run();
+      `).run(new Date().toISOString());
     } catch {}
 
     return {
@@ -128,6 +128,87 @@ export function getNvidiaCredentials() {
   }
 
   return { apiKey, model };
+}
+
+/**
+ * Nemotron 3 Ultra — Per-Clinic Approach AI (Pitch, Objection Handling, Slot/MRR, Next Best Action)
+ */
+export async function generateApproachPlan({
+  clinicName = '',
+  doctorName = '',
+  city = '',
+  zone = '',
+  keyword = '',
+  product = 'Reach Spotlight',
+  mrr = 0,
+  stage = '',
+  ufrStatus = '',
+  objection = '',
+  notes = '',
+} = {}) {
+  const start = Date.now();
+  const creds = getNvidiaCredentials();
+  const systemPrompt = `You are Bantu SalesMaster Approach AI, powered by NVIDIA Nemotron 3 Ultra (550B).
+You help Practo sales reps pitch Indian clinics on Practo Reach / Reach Spotlight / Prime.
+Rules:
+- Never invent phone numbers, emails, addresses, PIN codes, or unprovided prices/metrics.
+- Be concise, practical, persuasive, and immediately usable on a call or WhatsApp.
+- Output sections: Opening Hook, Slot/Value Pitch, Objection Response, Next Best Action & Timing, Short WhatsApp Draft.`;
+
+  const userPrompt = `Clinic: ${clinicName || 'Unknown Clinic'}
+Doctor: ${doctorName || 'Doctor'}
+Location: ${[zone, city].filter(Boolean).join(', ') || 'Not specified'}
+Speciality/Keyword: ${keyword || 'Not specified'}
+Product: ${product}
+MRR Provided: ${mrr ? `₹${Number(mrr).toLocaleString('en-IN')}/mo` : 'Not specified'}
+Stage: ${stage || 'Not specified'}
+UFR Status: ${ufrStatus || 'Not specified'}
+Objection Raised: ${objection || 'None yet — cover common price/ROI hesitation'}
+Notes: ${notes || 'None'}`;
+
+  const text = await nemotronChat({
+    messages: [
+      { role: 'system', content: systemPrompt },
+      { role: 'user', content: userPrompt },
+    ],
+    maxTokens: 900,
+    temperature: 0.3,
+  });
+
+  return {
+    plan: text.trim(),
+    provider: 'nvidia_nemotron',
+    model: creds.model,
+    latencyMs: Date.now() - start,
+  };
+}
+
+/**
+ * Nemotron 3 Ultra — Convert raw meeting/call notes into structured action items
+ */
+export async function extractMeetingActions({ notes = '', clinicName = '' } = {}) {
+  const start = Date.now();
+  const creds = getNvidiaCredentials();
+  const text = await nemotronChat({
+    messages: [
+      {
+        role: 'system',
+        content: 'You are Bantu SalesMaster powered by NVIDIA Nemotron 3 Ultra. Extract concrete action items, owner, deadline (only if stated), risk/objection, and recommended CRM stage update strictly from the notes. Never invent facts.',
+      },
+      {
+        role: 'user',
+        content: `Clinic: ${clinicName || 'Unspecified'}\nRaw Notes:\n${notes}`,
+      },
+    ],
+    maxTokens: 700,
+    temperature: 0.2,
+  });
+  return {
+    actions: text.trim(),
+    provider: 'nvidia_nemotron',
+    model: creds.model,
+    latencyMs: Date.now() - start,
+  };
 }
 
 /**

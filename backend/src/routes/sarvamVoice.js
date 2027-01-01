@@ -1,6 +1,7 @@
 import { authRequired, requirePermission } from '../auth/middleware.js';
 import { sarvamVoiceService } from '../services/sarvamVoice.js';
 import { logEvent } from '../services/logger.js';
+import { persistDurableDbNow } from '../services/dbSnapshot.js';
 import { nanoid } from 'nanoid';
 import db from '../db/db.js';
 
@@ -16,9 +17,10 @@ export function registerSarvamVoiceRoutes(app) {
     });
   });
 
-  app.post('/api/sarvam/config', authRequired, requirePermission('api_integrations:write'), (req, res) => {
+  app.post('/api/sarvam/config', authRequired, requirePermission('api_integrations:write'), async (req, res) => {
     const saved = sarvamVoiceService.saveConfig(req.body || {});
     logEvent({ type: 'info', category: 'sarvam', message: 'Sarvam Voice config updated', userId: req.user.id });
+    await persistDurableDbNow();
     res.json({ ok: true, config: { ...saved, apiKey: saved.apiKey ? '••••••••' : '' } });
   });
 
@@ -57,15 +59,16 @@ export function registerSarvamVoiceRoutes(app) {
     try {
       const result = await sarvamVoiceService.triggerInstantOutbound({ userPhoneNumber, agentVariables, appOverrides, webhookConfig, leadId, appId, appVersion, connectionId, agentPhoneNumber });
 
-      // Save call log
+      // Save call log (triggerInstantOutbound already inserts call_${attempt_id}; avoid duplicate)
       const ts = now();
       const callId = `call_${result.attempt_id || nanoid(10)}`;
       try {
         db.prepare(`
-          INSERT INTO call_logs (id, lead_id, job_id, direction, phone, status, provider, voice_engine, telephony_provider, meta, created_at, updated_at)
+          INSERT OR IGNORE INTO call_logs (id, lead_id, job_id, direction, phone, status, provider, voice_engine, telephony_provider, meta, created_at, updated_at)
           VALUES (?, ?, ?, 'outbound', ?, 'queued', 'sarvam_voice', 'sarvam', 'sarvam', ?, ?, ?)
         `).run(callId, leadId || null, result.attempt_id || null, cleanPhone, JSON.stringify({ attempt_id: result.attempt_id, userId: req.user.id }), ts, ts);
       } catch { /* ignore */ }
+      await persistDurableDbNow();
 
       if (leadId) {
         try {

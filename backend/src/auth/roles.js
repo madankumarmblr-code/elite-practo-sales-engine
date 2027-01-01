@@ -49,6 +49,20 @@ export const ALL_PERMISSIONS = [
   { id: 'api_integrations:write', label: 'Manage API Keys & Webhooks', group: 'System & Security', desc: 'Update production secrets and telephony endpoints' },
   { id: 'audit:read', label: 'Compliance Audit Trail', group: 'System & Security', desc: 'Inspect tamper-evident audit logs and security events' },
   { id: 'compliance:read', label: 'View DPDP / HIPAA Compliance', group: 'System & Security', desc: 'Inspect consent logs and regulatory compliance status' },
+
+  // Bantu SalesMaster Suite
+  { id: 'muse:use', label: 'Use Muse AI Core', group: 'Bantu SalesMaster', desc: 'Chat with Muse AI Core, view daily briefing & SOP memory' },
+  { id: 'muse:automate', label: 'Run Sheet Automation', group: 'Bantu SalesMaster', desc: 'Start, stop, and resume checkpointed Google Sheet/CSV runs' },
+  { id: 'opportunities:read', label: 'View Opportunities', group: 'Bantu SalesMaster', desc: 'View Opportunity Kanban board, filters & structured call logs' },
+  { id: 'opportunities:write', label: 'Create & Edit Opportunities', group: 'Bantu SalesMaster', desc: 'Create/move opportunities & log structured calls with SOP checks' },
+  { id: 'opportunities:delete', label: 'Delete Opportunities', group: 'Bantu SalesMaster', desc: 'Remove opportunity records from pipeline' },
+  { id: 'slot_blocking:read', label: 'View Slot Blocks & Rules', group: 'Bantu SalesMaster', desc: 'Inspect active slot holds, cooling status, and 8 blocking rules' },
+  { id: 'slot_blocking:write', label: 'Create Slot Blocks', group: 'Bantu SalesMaster', desc: 'Hold/release Reach slots with double-block prevention' },
+  { id: 'slot_blocking:approve', label: 'Approve Special Slot Blocks', group: 'Bantu SalesMaster', desc: 'Approve >72h UFR, M0/M+1, or Prime <3.5k MRR exceptions' },
+  { id: 'ufr:read', label: 'View UFR & Renewal Hub', group: 'Bantu SalesMaster', desc: 'Inspect M0 UFR, M+1 Upcoming UFR, Non-UFR & Expired risk lists' },
+  { id: 'roi:read', label: 'View ROI One Side & Heatmap', group: 'Bantu SalesMaster', desc: 'Use instant City+Zone+Keyword+Position ROI & demand heatmap' },
+  { id: 'calendar:sync', label: 'Google Calendar Sync', group: 'Outreach Channels', desc: 'Generate & sync Google Calendar events/reminders for demos' },
+  { id: 'slack:send', label: 'Slack Alerts & Notifications', group: 'Outreach Channels', desc: 'Send alerts and slot notifications to Slack channels/users' },
 ];
 
 export const ROLES = {
@@ -80,6 +94,9 @@ export const ROLES = {
       'whatsapp:send', 'email:send',
       'proposals:read', 'proposals:create', 'proposals:approve',
       'users:read', 'audit:read', 'settings:read',
+      'muse:use', 'muse:automate', 'opportunities:read', 'opportunities:write',
+      'slot_blocking:read', 'slot_blocking:write', 'slot_blocking:approve',
+      'ufr:read', 'roi:read', 'calendar:sync', 'slack:send',
     ],
   },
   sales_agent: {
@@ -95,6 +112,9 @@ export const ROLES = {
       'autopilot:read',
       'whatsapp:send', 'email:send',
       'proposals:read', 'proposals:create',
+      'muse:use', 'opportunities:read', 'opportunities:write',
+      'slot_blocking:read', 'slot_blocking:write',
+      'ufr:read', 'roi:read', 'calendar:sync', 'slack:send',
     ],
   },
   ops_specialist: {
@@ -127,6 +147,7 @@ export const ROLES = {
     description: 'Read-only visibility for executive stakeholders and guests',
     permissions: [
       'dashboard:read', 'leads:read', 'reports:read',
+      'opportunities:read', 'slot_blocking:read', 'ufr:read', 'roi:read',
     ],
   },
 };

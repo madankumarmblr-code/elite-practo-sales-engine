@@ -763,7 +763,165 @@ function ensureSchema(targetDb = db) {
       created_at TEXT NOT NULL
     );
     CREATE INDEX IF NOT EXISTS idx_dev_fixer_created ON dev_fixer_runs(created_at);
+
+    CREATE TABLE IF NOT EXISTS custom_proposals (
+      id TEXT PRIMARY KEY,
+      title TEXT NOT NULL,
+      template_key TEXT DEFAULT 'spotlight_reservation',
+      clinic_name TEXT NOT NULL,
+      doctor_name TEXT DEFAULT '',
+      city TEXT DEFAULT 'Bangalore',
+      speciality TEXT DEFAULT 'Dentistry',
+      status TEXT DEFAULT 'draft',
+      offer_total REAL DEFAULT 0,
+      payload TEXT DEFAULT '{}',
+      created_by TEXT DEFAULT '',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_custom_proposals_updated ON custom_proposals(updated_at);
+
+    CREATE TABLE IF NOT EXISTS opportunities (
+      id TEXT PRIMARY KEY,
+      fab_id TEXT DEFAULT '',
+      lead_id TEXT DEFAULT '',
+      clinic_name TEXT NOT NULL,
+      doctor_name TEXT DEFAULT '',
+      product TEXT DEFAULT 'Reach Spotlight',
+      slot_position TEXT DEFAULT '1',
+      city TEXT DEFAULT '',
+      zone TEXT DEFAULT '',
+      locality TEXT DEFAULT '',
+      keyword TEXT DEFAULT '',
+      mrr REAL DEFAULT 0,
+      stage TEXT DEFAULT 'Demo Completed',
+      interest_score INTEGER DEFAULT 10,
+      video_shoot_by TEXT DEFAULT 'Doctor',
+      pipeline TEXT DEFAULT 'No',
+      proposal_id TEXT DEFAULT '',
+      order_status TEXT DEFAULT '',
+      ufr_status TEXT DEFAULT 'Non-UFR',
+      source TEXT DEFAULT 'manual',
+      owner_user_id TEXT DEFAULT '',
+      owner_name TEXT DEFAULT '',
+      sop_checked_at TEXT DEFAULT '',
+      sop_blocked_reason TEXT DEFAULT '',
+      comments TEXT DEFAULT '',
+      next_follow_up_at TEXT DEFAULT '',
+      created_by TEXT DEFAULT '',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_opp_fab ON opportunities(fab_id);
+    CREATE INDEX IF NOT EXISTS idx_opp_stage ON opportunities(stage);
+    CREATE INDEX IF NOT EXISTS idx_opp_city_zone ON opportunities(city, zone);
+    CREATE INDEX IF NOT EXISTS idx_opp_owner ON opportunities(owner_name);
+
+    CREATE TABLE IF NOT EXISTS slot_blocks (
+      id TEXT PRIMARY KEY,
+      slot_key TEXT NOT NULL,
+      city TEXT NOT NULL,
+      zone TEXT NOT NULL,
+      keyword TEXT NOT NULL,
+      position TEXT DEFAULT '1',
+      case_type TEXT DEFAULT 'Hunting',
+      payment_received INTEGER DEFAULT 0,
+      payment_link TEXT DEFAULT '',
+      clinic_name TEXT NOT NULL,
+      fab_id TEXT DEFAULT '',
+      mrr REAL DEFAULT 0,
+      blocked_by TEXT DEFAULT '',
+      spoc TEXT DEFAULT '',
+      approval_status TEXT DEFAULT 'approved',
+      approved_by TEXT DEFAULT '',
+      tat_hours INTEGER DEFAULT 72,
+      rule_applied TEXT DEFAULT '',
+      acm_transfer_required INTEGER DEFAULT 0,
+      blocked_at TEXT NOT NULL,
+      expires_at TEXT NOT NULL,
+      cooling_ends_at TEXT DEFAULT '',
+      status TEXT DEFAULT 'blocked',
+      notes TEXT DEFAULT '',
+      audit_trail TEXT DEFAULT '[]',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_slot_blocks_key ON slot_blocks(slot_key, status);
+    CREATE INDEX IF NOT EXISTS idx_slot_blocks_expiry ON slot_blocks(status, expires_at);
+
+    CREATE TABLE IF NOT EXISTS muse_memory (
+      id TEXT PRIMARY KEY,
+      mem_key TEXT NOT NULL UNIQUE,
+      category TEXT DEFAULT 'preference',
+      value TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS muse_runs (
+      id TEXT PRIMARY KEY,
+      mode TEXT NOT NULL,
+      status TEXT DEFAULT 'running',
+      sheet_url TEXT DEFAULT '',
+      total_rows INTEGER DEFAULT 0,
+      processed_rows INTEGER DEFAULT 0,
+      created_opps INTEGER DEFAULT 0,
+      logged_calls INTEGER DEFAULT 0,
+      skipped_sop INTEGER DEFAULT 0,
+      skipped_mismatch INTEGER DEFAULT 0,
+      errors_count INTEGER DEFAULT 0,
+      checkpoint_index INTEGER DEFAULT 0,
+      stop_requested INTEGER DEFAULT 0,
+      report_json TEXT DEFAULT '{}',
+      actor_name TEXT DEFAULT '',
+      started_at TEXT NOT NULL,
+      finished_at TEXT DEFAULT ''
+    );
+    CREATE INDEX IF NOT EXISTS idx_muse_runs_started ON muse_runs(started_at);
+
+    CREATE TABLE IF NOT EXISTS exclusion_list (
+      id TEXT PRIMARY KEY,
+      kind TEXT NOT NULL,
+      value TEXT NOT NULL,
+      reason TEXT DEFAULT '',
+      added_by TEXT DEFAULT '',
+      created_at TEXT NOT NULL
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_excl_kind_val ON exclusion_list(kind, value);
+
+    CREATE TABLE IF NOT EXISTS campaigns (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      channels TEXT DEFAULT '["whatsapp"]',
+      segment TEXT DEFAULT '',
+      status TEXT DEFAULT 'draft',
+      ab_variants TEXT DEFAULT '[]',
+      template_body TEXT DEFAULT '',
+      schedule_at TEXT DEFAULT '',
+      sent_count INTEGER DEFAULT 0,
+      delivered_count INTEGER DEFAULT 0,
+      read_count INTEGER DEFAULT 0,
+      reply_count INTEGER DEFAULT 0,
+      created_by TEXT DEFAULT '',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
   `);
+
+  // Structured Call Log extensions (backward compatible with existing call_logs)
+  addCol('call_logs', 'fab_id', "TEXT DEFAULT ''");
+  addCol('call_logs', 'opportunity_id', "TEXT DEFAULT ''");
+  addCol('call_logs', 'clinic_name', "TEXT DEFAULT ''");
+  addCol('call_logs', 'doctor_name', "TEXT DEFAULT ''");
+  addCol('call_logs', 'product', "TEXT DEFAULT 'Reach Spotlight'");
+  addCol('call_logs', 'call_type', "TEXT DEFAULT 'Log a Call'");
+  addCol('call_logs', 'disposition', "TEXT DEFAULT ''");
+  addCol('call_logs', 'agenda', "TEXT DEFAULT 'Demo'");
+  addCol('call_logs', 'stage', "TEXT DEFAULT ''");
+  addCol('call_logs', 'mrr', 'REAL DEFAULT 0');
+  addCol('call_logs', 'pipeline', "TEXT DEFAULT 'No'");
+  addCol('call_logs', 'comments', "TEXT DEFAULT ''");
+  addCol('call_logs', 'next_follow_up_at', "TEXT DEFAULT ''");
+  addCol('call_logs', 'created_by', "TEXT DEFAULT ''");
 
   addCol('leads', 'category', "TEXT DEFAULT 'General'");
   addCol('leads', 'product_line', "TEXT DEFAULT ''");
@@ -773,6 +931,26 @@ function ensureSchema(targetDb = db) {
   addCol('users', 'slack_user_id', "TEXT DEFAULT ''");
   addCol('users', 'whatsapp_number', "TEXT DEFAULT ''");
   addCol('users', 'gmail_email', "TEXT DEFAULT ''");
+  addCol('users', 'user_settings', "TEXT DEFAULT '{}'");
+
+  // Ensure Google Calendar connector exists alongside Slack, Gmail, Sheets, Sarvam, WhatsApp, etc.
+  try {
+    const ts = new Date().toISOString();
+    targetDb.prepare(
+      `INSERT OR IGNORE INTO api_integrations
+       (id, provider, label, category, enabled, status, config, secrets, notes, updated_at, channel, is_default)
+       VALUES (?, ?, ?, ?, 0, 'ready', ?, '{}', ?, ?, ?, 0)`
+    ).run(
+      'int_google_calendar',
+      'google_calendar',
+      'Google Calendar',
+      'Scheduling & Alerts',
+      JSON.stringify({ calendarId: 'primary', timezone: 'Asia/Kolkata', defaultDurationMin: 30, createMeetLink: true }),
+      'Follow-up demos, slot-opening reminders, and Google Calendar event links / .ics sync',
+      ts,
+      'calendar'
+    );
+  } catch { /* ignore if columns differ */ }
 }
 
 ensureSchema(db);

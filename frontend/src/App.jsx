@@ -30,46 +30,71 @@ const AuditPage = lazy(() => import('./pages/AuditPage.jsx'));
 const NemotronBrowserPage = lazy(() => import('./pages/NemotronBrowserPage.jsx'));
 const SheetsRemindersPage = lazy(() => import('./pages/SheetsRemindersPage.jsx'));
 const SuperAdminDevPage = lazy(() => import('./pages/SuperAdminDevPage.jsx'));
+const MuseAiCorePage = lazy(() => import('./pages/MuseAiCorePage.jsx'));
+const OpportunitiesPage = lazy(() => import('./pages/OpportunitiesPage.jsx'));
+const UfrHubPage = lazy(() => import('./pages/UfrHubPage.jsx'));
+const SlotBlockingPage = lazy(() => import('./pages/SlotBlockingPage.jsx'));
+const RoiOneSidePage = lazy(() => import('./pages/RoiOneSidePage.jsx'));
+const BantuSettingsPage = lazy(() => import('./pages/BantuSettingsPage.jsx'));
 
 const NAV = [
-  { id: 'dashboard', iconName: 'bar-chart', label: 'Dashboard' },
+  { id: 'dashboard', iconName: 'bar-chart', label: 'Dashboard', perm: 'dashboard:read' },
+  { id: null, label: 'BANTU SALESMASTER', section: true },
+  { id: 'muse-ai', iconName: 'zap', label: 'Muse AI Core', perm: 'muse:use' },
+  { id: 'opportunities', iconName: 'award', label: 'Opportunities & Calls', perm: 'opportunities:read' },
+  { id: 'ufr-hub', iconName: 'alert-triangle', label: 'UFR & Renewal Hub', perm: 'ufr:read' },
+  { id: 'slot-blocking', iconName: 'shield', label: 'Slot Blocking & Cooling', perm: 'slot_blocking:read' },
+  { id: 'roi-one-side', iconName: 'analytics', label: 'ROI One Side', perm: 'roi:read' },
+  { id: 'bantu-settings', iconName: 'sliders', label: 'Bantu Settings & Vault' },
   { id: null, label: 'DISCOVERY & CRM', section: true },
-  { id: 'scraper', iconName: 'search', label: 'Lead Scraper' },
-  { id: 'leads', iconName: 'users', label: 'CRM Leads' },
-  { id: 'sheets-reminders', iconName: 'layers', label: 'Sheets & Reminders Hub' },
-  { id: 'nemotron-browser', iconName: 'globe', label: 'Nemotron Search & Browser' },
+  { id: 'scraper', iconName: 'search', label: 'Lead Scraper', perm: 'scraper:read' },
+  { id: 'leads', iconName: 'users', label: 'CRM Leads', perm: 'leads:read' },
+  { id: 'sheets-reminders', iconName: 'layers', label: 'Sheets & Reminders Hub', perm: 'leads:read' },
+  { id: 'nemotron-browser', iconName: 'globe', label: 'Nemotron Search & Browser', perm: 'leads:read' },
   { id: null, label: 'AUTOMATION & OUTREACH', section: true },
-  { id: 'autopilot', iconName: 'zap', label: 'Autopilot AI' },
-  { id: 'voice', iconName: 'phone', label: 'Call AI Studio' },
-  { id: 'whatsapp', iconName: 'message', label: 'WhatsApp AI Studio' },
-  { id: 'email', iconName: 'mail', label: 'Email AI Studio' },
+  { id: 'autopilot', iconName: 'zap', label: 'Autopilot AI', perm: 'autopilot:read' },
+  { id: 'voice', iconName: 'phone', label: 'Call AI Studio', perm: 'voice:read' },
+  { id: 'whatsapp', iconName: 'message', label: 'WhatsApp AI Studio', perm: 'whatsapp:send' },
+  { id: 'email', iconName: 'mail', label: 'Email AI Studio', perm: 'email:send' },
   { id: null, label: 'COMMERCIAL & INVENTORY', section: true },
-  { id: 'proposals', iconName: 'file-text', label: 'Proposal Suite' },
-  { id: 'custom-proposals', iconName: 'tag', label: 'Custom Proposal Studio' },
-  { id: 'inventory', iconName: 'layers', label: 'Reach Inventory' },
-  { id: 'reach-alerts', iconName: 'alert-triangle', label: 'Reach Slot Alerts' },
-  { id: 'order-status', iconName: 'check-circle', label: 'Order Wise Status' },
-  { id: 'roi-overall', iconName: 'analytics', label: 'ROI Overall' },
-  { id: 'slot-history', iconName: 'map-pin', label: 'Slot History Check' },
+  { id: 'proposals', iconName: 'file-text', label: 'Proposal Suite', perm: 'proposals:read' },
+  { id: 'custom-proposals', iconName: 'tag', label: 'Custom Proposal Studio', perm: 'proposals:read' },
+  { id: 'inventory', iconName: 'layers', label: 'Reach Inventory', perm: 'leads:read' },
+  { id: 'reach-alerts', iconName: 'alert-triangle', label: 'Reach Slot Alerts', perm: 'leads:read' },
+  { id: 'order-status', iconName: 'check-circle', label: 'Order Wise Status', perm: 'leads:read' },
+  { id: 'roi-overall', iconName: 'analytics', label: 'ROI Overall', perm: 'leads:read' },
+  { id: 'slot-history', iconName: 'map-pin', label: 'Slot History Check', perm: 'leads:read' },
   { id: null, label: 'SYSTEM & SETTINGS', section: true },
-  { id: 'status', iconName: 'activity', label: 'Server Status' },
-  { id: 'users', iconName: 'award', label: 'Users & Permissions' },
-  { id: 'integrations', iconName: 'sliders', label: 'API & Storage' },
-  { id: 'audit', iconName: 'shield', label: 'Audit & Compliance' },
+  { id: 'status', iconName: 'activity', label: 'Server Status', perm: 'settings:read' },
+  { id: 'users', iconName: 'award', label: 'Users & Permissions', perm: 'users:read' },
+  { id: 'integrations', iconName: 'sliders', label: 'API & Storage', perm: 'api_integrations:read' },
+  { id: 'audit', iconName: 'shield', label: 'Audit & Compliance', perm: 'audit:read' },
   { id: 'superadmin-dev', iconName: 'zap', label: 'AI Fixer & Dev Studio', superAdminOnly: true },
 ];
+
+function userCanViewNav(user, item) {
+  if (!item || item.section) return true;
+  if (item.superAdminOnly) return user?.role === 'superadmin';
+  if (!item.perm) return true;
+  if (!user) return false;
+  if (user.role === 'superadmin') return true;
+  const perms = Array.isArray(user.permissions) ? user.permissions : [];
+  if (perms.includes('*') || perms.includes(item.perm)) return true;
+  const [cat] = item.perm.split(':');
+  return Boolean(cat && perms.includes(`${cat}:*`));
+}
 
 function SidebarContent({ user, activePage, setActivePage, onLogout, onShowLogin, pillLayoutId }) {
   return (
     <>
       {/* Official Practo Brand Logo Header */}
       <div className="sidebar-logo" style={{ padding: '20px 18px', borderBottom: '1px solid var(--border)' }}>
-        <PractoLogo size="md" showTagline={true} tagline="Sales Intelligence AI" />
+        <PractoLogo size="md" showTagline={true} tagline="Bantu SalesMaster" />
       </div>
 
       {/* Navigation */}
       <nav className="sidebar-nav">
-        {NAV.filter((item) => !item.superAdminOnly || user?.role === 'superadmin').map((item, i) => {
+        {NAV.filter((item) => userCanViewNav(user, item)).map((item, i) => {
           if (item.section) {
             return (
               <div key={`section-${i}`} className="nav-section-label">
@@ -82,6 +107,7 @@ function SidebarContent({ user, activePage, setActivePage, onLogout, onShowLogin
             <m.button
               key={item.id}
               type="button"
+              data-testid={`nav-${item.id}`}
               className={`nav-item ${isActive ? 'active' : ''}`}
               onClick={() => setActivePage(item.id)}
               whileHover={{ x: isActive ? 0 : 2 }}
@@ -105,7 +131,7 @@ function SidebarContent({ user, activePage, setActivePage, onLogout, onShowLogin
       </nav>
 
       {/* User Profile & Sign Out */}
-      <div style={{ padding: '16px 18px', borderTop: '1px solid var(--border)', background: '#FAFAFC' }}>
+      <div className="sidebar-user-footer" style={{ padding: '16px 18px', borderTop: '1px solid var(--border)', background: 'var(--bg-surface)' }}>
         <div className="flex items-center gap-3" style={{ marginBottom: 12 }}>
           <div
             style={{
@@ -216,6 +242,15 @@ export default function App() {
     api.getMe()
       .then((me) => {
         setUser(me);
+        api.getMyUserSettings()
+          .then((s) => {
+            const theme = s?.userSettings?.theme;
+            if (theme === 'dark' || theme === 'light') {
+              document.documentElement.setAttribute('data-theme', theme);
+              try { localStorage.setItem('bantu-theme', theme); } catch {}
+            }
+          })
+          .catch(() => {});
         setAuthChecked(true);
       })
       .catch(() => {
@@ -263,7 +298,7 @@ export default function App() {
     return (
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '100vh', flexDirection: 'column', gap: 16 }}>
         <div className="spinner" style={{ width: 44, height: 44, borderWidth: 3.5 }} />
-        <p className="text-secondary" style={{ fontSize: 13, fontWeight: 500 }}>Starting Practo Sales Engine...</p>
+        <p className="text-secondary" style={{ fontSize: 13, fontWeight: 500 }}>Starting Bantu SalesMaster...</p>
       </div>
     );
   }
@@ -317,6 +352,12 @@ export default function App() {
     users: <UsersManagementPage />,
     integrations: <IntegrationsPage />,
     audit: <AuditPage />,
+    'muse-ai': <MuseAiCorePage />,
+    opportunities: <OpportunitiesPage />,
+    'ufr-hub': <UfrHubPage />,
+    'slot-blocking': <SlotBlockingPage />,
+    'roi-one-side': <RoiOneSidePage />,
+    'bantu-settings': <BantuSettingsPage />,
     ...(user?.role === 'superadmin' ? { 'superadmin-dev': <SuperAdminDevPage /> } : {}),
   };
 
@@ -372,10 +413,10 @@ export default function App() {
               className="no-print top-header-bar"
               style={{
                 height: 62,
-                background: 'rgba(255, 255, 255, 0.92)',
-                backdropFilter: 'blur(12px)',
-                WebkitBackdropFilter: 'blur(12px)',
-                borderBottom: '1px solid #E2E8F0',
+                background: 'var(--bg-glass)',
+                backdropFilter: 'blur(14px)',
+                WebkitBackdropFilter: 'blur(14px)',
+                borderBottom: '1px solid var(--border)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
@@ -413,15 +454,32 @@ export default function App() {
                 >
                   <EnterpriseIcon name={currentNav.iconName || 'zap'} size={16} />
                 </span>
-                <span style={{ fontWeight: 700, fontSize: 15, color: '#0F172A', letterSpacing: '-0.01em' }}>
+                <span style={{ fontWeight: 700, fontSize: 15, color: 'var(--text-primary)', letterSpacing: '-0.01em' }}>
                   {currentNav.label}
                 </span>
               </div>
 
-              {/* Right: AI Assistant, Quick actions, notifications, status, user */}
+              {/* Right: Theme toggle, AI Assistant, Quick actions, notifications, status, user */}
               <div className="flex items-center gap-3">
                 <button
                   type="button"
+                  data-testid="theme-toggle-btn"
+                  className="btn btn-secondary btn-sm"
+                  style={{ borderRadius: 9999, padding: '6px 10px', fontSize: 12 }}
+                  onClick={() => {
+                    const cur = document.documentElement.getAttribute('data-theme');
+                    const next = cur === 'dark' ? 'light' : 'dark';
+                    document.documentElement.setAttribute('data-theme', next);
+                    try { localStorage.setItem('bantu-theme', next); } catch {}
+                    api.saveMyUserSettings({ userSettings: { theme: next } }).catch(() => {});
+                  }}
+                  title="Toggle light/dark theme"
+                >
+                  Theme
+                </button>
+                <button
+                  type="button"
+                  data-testid="open-ai-assistant-btn"
                   className="btn btn-primary btn-sm"
                   style={{ borderRadius: 9999, padding: '6px 13px', fontSize: 12 }}
                   onClick={() => setAssistantOpen(true)}

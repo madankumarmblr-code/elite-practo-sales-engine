@@ -110,8 +110,17 @@ async function streamCsvLines(url, cacheFile, { force = false } = {}) {
   }
 
   const text = await res.text();
-  if (!text || !text.includes(',')) {
-    throw new Error('Google Sheet returned empty or invalid CSV');
+  const headSample = text.slice(0, 600);
+  if (!text || !text.includes(',') || /^\s*<!doctype|^\s*<html/i.test(headSample)) {
+    // Clean up any stale/corrupt HTML cached file
+    if (fs.existsSync(filePath)) {
+      try {
+        const existing = fs.readFileSync(filePath, 'utf8').slice(0, 400);
+        if (/^\s*<!doctype|^\s*<html/i.test(existing)) fs.unlinkSync(filePath);
+        else return fs.createReadStream(filePath, { encoding: 'utf8' });
+      } catch { /* ignore */ }
+    }
+    throw new Error('Google Sheet returned HTML/login page instead of CSV (verify sharing or configure API/credentials in Bantu Settings).');
   }
   const clean = text.replace(/^\uFEFF/, '');
   try {

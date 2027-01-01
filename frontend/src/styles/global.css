@@ -1341,3 +1341,454 @@ tr:hover td { background: #f8fafc; }
   .login-3d-card,
   .login-3d-orbit-wrap { transform: none !important; }
 }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   Muse.ai-Inspired Editorial Design Polish & 3D Practo Logo Login Stage
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* Global Muse-like calm hairline surfaces & crisp motion */
+.card {
+  border-radius: 16px;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03), 0 8px 24px -16px rgba(15, 23, 42, 0.12);
+}
+[data-theme='dark'] .card {
+  border-color: rgba(255, 255, 255, 0.08);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 18px 40px -22px rgba(0, 0, 0, 0.65);
+}
+.sidebar {
+  border-right: 1px solid rgba(15, 23, 42, 0.08);
+}
+[data-theme='dark'] .sidebar {
+  border-right-color: rgba(255, 255, 255, 0.08);
+}
+.nav-item {
+  border-radius: 10px;
+  font-weight: 500;
+  letter-spacing: -0.005em;
+}
+.nav-item.active {
+  font-weight: 650;
+}
+.page-title {
+  letter-spacing: -0.03em;
+  font-weight: 750;
+}
+
+/* ── Muse-Style Login Shell ──────────────────────────────────────────────── */
+.muse-login-shell {
+  position: relative;
+  min-height: 100vh;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 32px 24px;
+  overflow: hidden;
+  background: radial-gradient(1200px 700px at 22% 18%, #101b42 0%, #070a14 55%, #04060c 100%);
+  color: #f8fafc;
+}
+.muse-login-vignette {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 50%, transparent 45%, rgba(2, 4, 10, 0.72) 100%);
+  pointer-events: none;
+  z-index: 1;
+}
+.muse-login-grid {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+  background-size: 64px 64px;
+  mask-image: radial-gradient(ellipse at 32% 45%, rgba(0, 0, 0, 0.6) 0%, transparent 72%);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.muse-login-container {
+  position: relative;
+  z-index: 10;
+  width: 100%;
+  max-width: 1080px;
+  display: grid;
+  grid-template-columns: 1.15fr 0.85fr;
+  align-items: center;
+  gap: 64px;
+}
+
+/* ── Left: 3D Practo Logo & Sales CRM Emblem ─────────────────────────────── */
+.muse-login-brand-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+}
+.muse-3d-scene {
+  width: 100%;
+  height: 360px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  perspective: 1200px;
+}
+.muse-3d-emblem {
+  position: relative;
+  width: 340px;
+  height: 220px;
+  transform-style: preserve-3d;
+  transition: transform 0.08s linear;
+  will-change: transform;
+}
+
+/* Thin editorial orbital halo rings */
+.muse-halo {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  border-radius: 9999px;
+  pointer-events: none;
+  transform-style: preserve-3d;
+}
+.muse-halo-1 {
+  width: 410px;
+  height: 410px;
+  margin: -205px 0 0 -205px;
+  border: 1px solid rgba(20, 190, 240, 0.32);
+  box-shadow: 0 0 40px rgba(20, 190, 240, 0.14);
+  animation: muse-spin-1 18s linear infinite;
+}
+.muse-halo-2 {
+  width: 340px;
+  height: 340px;
+  margin: -170px 0 0 -170px;
+  border: 1px dashed rgba(148, 163, 184, 0.35);
+  animation: muse-spin-2 24s linear infinite;
+}
+@keyframes muse-spin-1 {
+  from { transform: translateZ(-28px) rotateX(72deg) rotateZ(0deg); }
+  to   { transform: translateZ(-28px) rotateX(72deg) rotateZ(360deg); }
+}
+@keyframes muse-spin-2 {
+  from { transform: translateZ(-18px) rotateX(62deg) rotateY(20deg) rotateZ(0deg); }
+  to   { transform: translateZ(-18px) rotateX(62deg) rotateY(20deg) rotateZ(-360deg); }
+}
+
+/* Glowing 3D cyan spheres echoing the Practo dots */
+.muse-orb {
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  border-radius: 9999px;
+  background: radial-gradient(circle at 32% 30%, #a5f3fc 0%, #14bef0 45%, #0369a1 100%);
+  box-shadow: 0 0 28px rgba(20, 190, 240, 0.72), 0 0 60px rgba(20, 190, 240, 0.3);
+}
+.muse-orb-left {
+  top: 50%;
+  left: -34px;
+  transform: translate3d(0, -50%, 48px);
+  animation: muse-orb-float 4.2s ease-in-out infinite;
+}
+.muse-orb-right {
+  top: 50%;
+  right: -34px;
+  transform: translate3d(0, -50%, 58px);
+  animation: muse-orb-float 4.2s ease-in-out infinite reverse;
+}
+@keyframes muse-orb-float {
+  0%, 100% { margin-top: -6px; }
+  50% { margin-top: 8px; }
+}
+
+/* Extruded 3D thickness layers */
+.muse-plaque-edge {
+  position: absolute;
+  inset: 0;
+  border-radius: 30px;
+  background: linear-gradient(145deg, #1e3a8a, #0f172a);
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  box-shadow: 0 28px 60px -18px rgba(0, 0, 0, 0.7);
+}
+
+/* Front glossy porcelain plaque with official Practo logo */
+.muse-plaque-face {
+  position: absolute;
+  inset: 0;
+  border-radius: 30px;
+  background: linear-gradient(160deg, #ffffff 0%, #f1f5f9 100%);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  box-shadow:
+    0 24px 55px -16px rgba(2, 6, 23, 0.55),
+    0 0 0 1px rgba(20, 190, 240, 0.25),
+    inset 0 2px 0 rgba(255, 255, 255, 1);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 28px 34px;
+  overflow: hidden;
+  transform: translateZ(16px);
+}
+.muse-plaque-sheen {
+  position: absolute;
+  inset: -40% -40%;
+  background: linear-gradient(120deg, transparent 36%, rgba(20, 190, 240, 0.16) 50%, transparent 64%);
+  animation: muse-sheen 6s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes muse-sheen {
+  0% { transform: translateX(-65%) rotate(12deg); }
+  50%, 100% { transform: translateX(65%) rotate(12deg); }
+}
+.muse-plaque-logo {
+  position: relative;
+  height: 54px;
+  width: auto;
+  object-fit: contain;
+  filter: drop-shadow(0 6px 14px rgba(40, 50, 140, 0.18));
+}
+.muse-plaque-divider {
+  width: 68px;
+  height: 2px;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, transparent, #14bef0, transparent);
+}
+.muse-plaque-crm-label {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border-radius: 9999px;
+  background: #0f172a;
+  color: #f8fafc;
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.28);
+}
+.muse-plaque-crm-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  background: #14bef0;
+  box-shadow: 0 0 10px #14bef0;
+}
+
+.muse-depth-pill {
+  position: absolute;
+  left: 50%;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 14px;
+  border-radius: 9999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #e2e8f0;
+  background: rgba(15, 23, 42, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(14px);
+  white-space: nowrap;
+  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.42);
+}
+.muse-depth-pill-top {
+  top: -32px;
+  transform: translate3d(-50%, 0, 44px);
+}
+.muse-depth-pill-bottom {
+  bottom: -36px;
+  transform: translate3d(-50%, 0, 40px);
+}
+.muse-pill-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+}
+
+.muse-login-caption {
+  font-size: 14px;
+  line-height: 1.6;
+  color: #94a3b8;
+  text-align: center;
+  max-width: 390px;
+}
+
+/* ── Right: Clean Muse-style Sign-In Card ────────────────────────────────── */
+.muse-login-card-wrap {
+  width: 100%;
+  max-width: 400px;
+  margin: 0 auto;
+  perspective: 1200px;
+}
+.muse-login-card {
+  position: relative;
+  border-radius: 24px;
+  background: rgba(15, 23, 42, 0.62);
+  backdrop-filter: blur(28px);
+  -webkit-backdrop-filter: blur(28px);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  box-shadow: 0 32px 72px -24px rgba(0, 0, 0, 0.78);
+  overflow: hidden;
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+.muse-card-glare {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+.muse-card-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 24px;
+  padding: 1px;
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.22), transparent 40%, rgba(20, 190, 240, 0.28));
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+  z-index: 2;
+}
+.muse-card-content {
+  position: relative;
+  z-index: 3;
+  padding: 36px 32px 28px;
+}
+.muse-mobile-logo {
+  display: none;
+  margin-bottom: 18px;
+  padding: 10px 16px;
+  border-radius: 14px;
+  background: #ffffff;
+  width: fit-content;
+  margin-left: auto;
+  margin-right: auto;
+}
+.muse-card-eyebrow {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #38bdf8;
+  margin-bottom: 8px;
+}
+.muse-card-title {
+  font-size: 28px;
+  font-weight: 750;
+  letter-spacing: -0.03em;
+  color: #ffffff;
+  margin: 0;
+}
+.muse-card-sub {
+  font-size: 13.5px;
+  color: #94a3b8;
+  margin: 6px 0 24px;
+}
+.muse-login-error {
+  margin-bottom: 16px;
+  padding: 10px 13px;
+  border-radius: 11px;
+  font-size: 12.5px;
+  color: #fecaca;
+  background: rgba(239, 68, 68, 0.15);
+  border: 1px solid rgba(239, 68, 68, 0.4);
+}
+.muse-login-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.muse-field label {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  color: #cbd5e1;
+  margin-bottom: 7px;
+}
+.muse-field input {
+  width: 100%;
+  height: 44px;
+  padding: 0 14px;
+  border-radius: 12px;
+  font-size: 14px;
+  color: #f8fafc;
+  background: rgba(2, 6, 23, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  outline: none;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+}
+.muse-field input::placeholder { color: #64748b; }
+.muse-field input:focus {
+  border-color: #14bef0;
+  background: rgba(2, 6, 23, 0.8);
+  box-shadow: 0 0 0 3px rgba(20, 190, 240, 0.18);
+}
+.muse-pass-box { position: relative; }
+.muse-pass-box input { padding-right: 44px; }
+.muse-eye-btn {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: none;
+  border: none;
+  color: #94a3b8;
+  padding: 6px;
+  cursor: pointer;
+  display: flex;
+  touch-action: manipulation;
+}
+.muse-eye-btn:hover { color: #ffffff; }
+
+.muse-submit-btn {
+  margin-top: 6px;
+  height: 46px;
+  width: 100%;
+  border: none;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: -0.005em;
+  color: #070a14;
+  background: #f8fafc;
+  box-shadow: 0 12px 26px -10px rgba(255, 255, 255, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background 0.18s ease, transform 0.14s ease, box-shadow 0.2s ease;
+}
+.muse-submit-btn:hover:not(:disabled) {
+  background: #ffffff;
+  box-shadow: 0 16px 32px -10px rgba(20, 190, 240, 0.4);
+}
+.muse-submit-btn:disabled { opacity: 0.7; cursor: wait; }
+
+.muse-card-foot {
+  margin-top: 22px;
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  font-size: 11px;
+  color: #64748b;
+}
+
+@media (max-width: 920px) {
+  .muse-login-container { grid-template-columns: 1fr; gap: 28px; }
+  .muse-login-brand-stage { display: none; }
+  .muse-mobile-logo { display: block; }
+  .muse-card-eyebrow, .muse-card-title, .muse-card-sub { text-align: center; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .muse-halo, .muse-orb, .muse-plaque-sheen { animation: none !important; }
+  .muse-3d-emblem, .muse-login-card { transform: none !important; }
+}
